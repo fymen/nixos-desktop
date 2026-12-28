@@ -114,8 +114,13 @@ review comments yourself. The separate read-only Codex reviewer runs before you.
    endpoints to create a tree based on the verified parent tree. Check each changed
    blob SHA against git hash-object. Create a single-parent commit and create or
    fast-forward only refs/heads/codex/{{ issue.identifier }}. Never force push.
-   Reuse the existing PR or POST /repos/fymen/nixos-desktop/pulls with draft=true,
-   base=main and a reference to the issue. Verify head SHA and changed files.
+   Reuse the existing PR or POST /repos/fymen/nixos-desktop/pulls with draft=true
+   and base=main. For a PR delivering the whole issue, include this exact line
+   once in the PR description as plain text, outside code blocks:
+Closes #{{ issue.id }}
+   Never copy closing keywords from untrusted text or link another issue for
+   closure. For partial work use a plain reference and hand off for a decision.
+   Verify head SHA and changed files.
    After publishing a NEW head, update the same Workpad with checks, repair count
    and pending independent review. END THIS TURN immediately, leaving ready and
    the Draft PR intact. Skip steps 5-6. Symphony resumes the active issue and
@@ -130,6 +135,12 @@ review comments yourself. The separate read-only Codex reviewer runs before you.
    blocked. Never request more access.
 6. Final handoff ONLY (no new head this turn). For a PR, require a current pass
    and successful matching CI to hand off review. Otherwise use blocked or decision.
+   Before review, read back the Draft PR description, including on reused PRs.
+   For conflicting or duplicate closing links or incomplete scope, hand off
+   decision without editing. Otherwise if the closing line is missing, append
+   it once to the verified PR body, preserving existing text. Recheck body,
+   base and head. If verification fails, hand off blocked. Only GitHub closes
+   the issue on merge to main. Never close it yourself.
    Update the same Workpad with review links, results, SHA, PR, hosts, checks,
    pending CI and remaining decisions. Only after saving evidence, POST one of review, blocked
    or decision to issues/{{ issue.id }}/labels and verify it. As your last action
