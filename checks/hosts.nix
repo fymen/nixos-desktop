@@ -59,6 +59,11 @@ in
     exit-node = elem "--advertise-exit-node" c.services.tailscale.extraSetFlags
       && elem "--accept-dns=false" c.services.tailscale.extraSetFlags
       && !home.modules.desktop.hyprland.suspendOnIdle && starts "honk-core";
+    honk-retry = let honk = c.systemd.services.honk-core; in
+      honk.serviceConfig.Restart == "on-failure"
+      && honk.serviceConfig.RestartSec == "5s"
+      && honk.serviceConfig.TimeoutStartSec == "60s"
+      && honk.unitConfig.StartLimitIntervalSec == 0;
     laptop-ssh = let peer = home.programs.ssh.settings."laptop mylaptop".data; in
       home.programs.ssh.enable && peer.hostname == "laptop" && peer.user == username
       && peer.strictHostKeyChecking == "yes" && !peer.updateHostKeys

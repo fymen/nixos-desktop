@@ -30,6 +30,8 @@ in
     # Honk retries binding tailscale0 if it appears late or is recreated.
     # Keep local proxying available even if tailscaled fails to start.
     after = [ "tailscaled.service" ];
+    # Keep retrying after prolonged route loss, even with a tighter manager limit.
+    unitConfig.StartLimitIntervalSec = 0;
     path = [ pkgs.iproute2 pkgs.nftables pkgs.util-linux pkgs.kmod pkgs.procps ];
     # The listener stays in the entry file, including on older generations.
     preStart = ''
