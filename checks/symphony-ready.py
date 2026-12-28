@@ -15,18 +15,18 @@ READY = dict(id=1, created_at="2026-01-01T00:00:00Z", event="labeled",
 
 
 class ReadyTest(TestCase):
-    def allowed(self, events, issue=ISSUE, final=ISSUE):
+    def allowed(self, events, issue=ISSUE, final=None):
         def request(path):
             if path == "/issues/5":
                 return next(snapshots)
             page = int(path.removeprefix("/issues/5/events?per_page=100&page="))
             return events[100 * (page - 1):100 * page]
 
-        snapshots = iter((issue, final))
+        snapshots = iter((issue, issue if final is None else final))
         return authorized(5, request)
 
     def test_actor_not_author_or_text(self):
-        self.assertTrue(self.allowed([READY]))
+        self.assertTrue(self.allowed([READY], dict(ISSUE, user={"login": "reporter"})))
         for actor in (None, dict(OWNER, id=42), dict(OWNER, login="someone"),
                       dict(OWNER, type="Bot")):
             self.assertFalse(self.allowed([dict(READY, actor=actor)],
