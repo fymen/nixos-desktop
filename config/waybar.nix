@@ -11,6 +11,14 @@ let
   betterTransition = "all 0.3s cubic-bezier(.55,-0.68,.48,1.682)";
   inherit (config.modules.desktop.waybar) compact;
   desktop = host == "desktop";
+  themeDir = "${config.xdg.configHome}/desktop-theme";
+  toggleTheme = pkgs.writeShellScript "desktop-theme" ''
+    export PATH=${lib.makeBinPath [
+      pkgs.coreutils pkgs.procps pkgs.systemd pkgs.tmux pkgs.swaynotificationcenter
+      config.wayland.windowManager.hyprland.package
+    ]}:$PATH
+    ${builtins.readFile ../scripts/desktop-theme.sh}
+  '';
   diskSpace = path: {
     paths = [ path ];
     interval = 30;
@@ -81,7 +89,7 @@ with lib;
           # "hyprland/workspaces"
 
         ];
-        modules-right = optionals desktop [ "disk#root" "disk#home" "custom/exit-node" ] ++ [
+        modules-right = optionals desktop [ "disk#root" "disk#home" "custom/exit-node" "custom/theme" ] ++ [
           "tray"
           "pulseaudio"
           # "custom/hyprbindings"
@@ -213,6 +221,11 @@ with lib;
           escape = true;
         };
       } // optionalAttrs desktop {
+        "custom/theme" = {
+          format = "◐";
+          tooltip-format = "切换 Catppuccin Latte / Macchiato";
+          on-click = "${toggleTheme} ${lib.escapeShellArg themeDir}";
+        };
         "disk#root" = diskSpace "/";
         "disk#home" = diskSpace "/home";
         "custom/exit-node" = {
@@ -251,7 +264,13 @@ with lib;
         };
       })
     ];
-    style = concatStrings [
+    style = ''@import url("file://${themeDir}/current/waybar.css");'';
+  };
+
+  xdg.configFile = mapAttrs' (name: theme: let
+    c = theme.colors;
+  in nameValuePair "desktop-theme/${name}/waybar.css" {
+    text = concatStrings [
       ''
         * {
           font-family: JetBrainsMono Nerd Font Mono;
@@ -264,8 +283,8 @@ with lib;
           background: rgba(0,0,0,0);
         }
         #workspaces {
-          color: #${config.lib.stylix.colors.base00};
-          background: #${config.lib.stylix.colors.base01};
+          color: #${theme.scheme.base00};
+          background: #${theme.scheme.base01};
           margin: 4px 4px;
           padding: 5px 5px;
           border-radius: 16px;
@@ -275,8 +294,8 @@ with lib;
           padding: 0px 5px;
           margin: 0px 3px;
           border-radius: 16px;
-          color: #${config.lib.stylix.colors.base00};
-          background: linear-gradient(45deg, #${config.lib.stylix.colors.base08}, #${config.lib.stylix.colors.base0D});
+          color: #${theme.scheme.base00};
+          background: linear-gradient(45deg, #${theme.scheme.base08}, #${theme.scheme.base0D});
           opacity: 0.5;
           transition: ${betterTransition};
           }
@@ -285,8 +304,8 @@ with lib;
           padding: 0px 5px;
           margin: 0px 3px;
           border-radius: 16px;
-          color: #${config.lib.stylix.colors.base00};
-          background: linear-gradient(45deg, #${config.lib.stylix.colors.base08}, #${config.lib.stylix.colors.base0D});
+          color: #${theme.scheme.base00};
+          background: linear-gradient(45deg, #${theme.scheme.base08}, #${theme.scheme.base0D});
           transition: ${betterTransition};
           opacity: 1.0;
           min-width: 40px;
@@ -294,26 +313,26 @@ with lib;
         #workspaces button:hover {
           font-weight: bold;
           border-radius: 16px;
-          color: #${config.lib.stylix.colors.base00};
-          background: linear-gradient(45deg, #${config.lib.stylix.colors.base08}, #${config.lib.stylix.colors.base0D});
+          color: #${theme.scheme.base00};
+          background: linear-gradient(45deg, #${theme.scheme.base08}, #${theme.scheme.base0D});
           opacity: 0.8;
           transition: ${betterTransition};
           }
         tooltip {
-          background: #${config.lib.stylix.colors.base00};
-          border: 1px solid #${config.lib.stylix.colors.base08};
+          background: #${theme.scheme.base00};
+          border: 1px solid #${theme.scheme.base08};
           border-radius: 12px;
         }
         tooltip label {
-          color: #${config.lib.stylix.colors.base08};
+          color: #${theme.scheme.base08};
         }
         #window {
           font-weight: bold;
           margin: 4px 0px;
           margin-left: 7px;
           padding: 0px 18px;
-          background: #${config.lib.stylix.colors.base04};
-          color: #${config.lib.stylix.colors.base00};
+          background: #${theme.scheme.base04};
+          color: #${theme.scheme.base00};
           border-radius: 12px;
         }
         #cpu, #memory, #custom-gpu {
@@ -321,13 +340,13 @@ with lib;
           margin: 4px 0px;
           margin-left: 7px;
           padding: 0px 18px;
-          background: #${config.lib.stylix.colors.base04};
-          color: #${config.lib.stylix.colors.base00};
+          background: #${theme.scheme.base04};
+          color: #${theme.scheme.base00};
           border-radius: 24px 10px 24px 10px;
         }
         #custom-startmenu {
-          color: #${config.lib.stylix.colors.base00};
-          background: #${config.lib.stylix.colors.base02};
+          color: #${theme.scheme.base00};
+          background: #${theme.scheme.base02};
           font-size: 28px;
           margin: 0px;
           padding: 0px 30px 0px 15px;
@@ -336,8 +355,8 @@ with lib;
         #custom-hyprbindings, #network, #battery, #disk, #custom-exit-node,
         #custom-notification, #tray, #custom-exit, #idle_inhibitor, #pulseaudio {
           font-weight: bold;
-          background: #${config.lib.stylix.colors.base0F};
-          color: #${config.lib.stylix.colors.base00};
+          background: #${theme.scheme.base0F};
+          color: #${theme.scheme.base00};
           margin: 4px 0px;
           margin-right: 7px;
           border-radius: 10px 24px 10px 24px;
@@ -346,7 +365,7 @@ with lib;
         #clock {
           font-weight: bold;
           color: #0D0E15;
-          background: linear-gradient(90deg, #${config.lib.stylix.colors.base0E}, #${config.lib.stylix.colors.base0C});
+          background: linear-gradient(90deg, #${theme.scheme.base0E}, #${theme.scheme.base0C});
           margin: 0px;
           padding: 0px 15px 0px 30px;
           border-radius: 0px 0px 0px 40px;
@@ -357,8 +376,8 @@ with lib;
         * { font-size: 13px; }
         #workspaces { margin: 1px 4px; padding: 1px 4px; }
         #tray {
-          background: #${config.lib.stylix.colors.base01};
-          color: #${config.lib.stylix.colors.base05};
+          background: #${theme.scheme.base01};
+          color: #${theme.scheme.base05};
         }
         #custom-startmenu { font-size: 18px; padding: 0px 14px 0px 10px; }
         #cpu, #memory, #window, #custom-gpu, #disk, #custom-exit-node,
@@ -372,15 +391,15 @@ with lib;
         #disk.home { border-radius: 0 12px 12px 0; }
         #clock { padding: 0px 10px 0px 14px; }
       '')
-      (optionalString (config.lib ? theme) (let
-        c = config.lib.theme.colors;
-      in ''
+      ''
         window#waybar, #workspaces, #tray { background: #${c.background}; }
         #window, #cpu, #memory, #custom-gpu, #disk, #custom-exit-node, #custom-notification, #custom-exit,
         #idle_inhibitor, #pulseaudio, #battery, #custom-startmenu, #clock {
           background: #${c.surface};
           color: #${c.text};
         }
+        #custom-theme { padding: 0 8px; background: #${c.surface}; color: #${c.accent}; }
+        #custom-theme:hover { background: #${c.hover}; }
         #cpu, #pulseaudio { color: #${c.info}; }
         #memory { color: #${c.memory}; }
         #custom-gpu { color: #${c.accent}; }
@@ -408,7 +427,7 @@ with lib;
         .modules-left #workspaces button.urgent { background: #${c.error}; color: #${c.onAccent}; }
         tooltip { background: #${c.panel}; border-color: #${c.outline}; }
         tooltip label { color: #${c.text}; }
-      ''))
+      ''
     ];
-  };
+  }) config.lib.theme.themes;
 }

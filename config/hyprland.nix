@@ -289,6 +289,7 @@ in
   programs.hyprlock = {
     enable = true;
     settings = {
+      source = "${config.xdg.configHome}/desktop-theme/current/hyprlock.conf";
       general = {
         hide_cursor = true;
       };
@@ -304,7 +305,7 @@ in
           path = "/home/${username}/Pictures/Wallpapers/${lockAvatar}";
           size = 150;
           border_size = 4;
-          border_color = "rgb(${config.lib.theme.colors.accent or "0C96F9"})";
+          border_color = "$desktopAccent";
           rounding = -1; # Negative means circle
           position = "0, 200";
           halign = "center";

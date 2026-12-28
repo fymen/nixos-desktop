@@ -1,4 +1,4 @@
-{ palette, ramp, accent }:
+{ palette, ramp, accent, light ? false }:
 {
   inherit accent;
   inherit (palette) text;
@@ -26,4 +26,18 @@
   audio = palette.sapphire;
   destructive = palette.maroon;
   memory = palette.teal;
-}
+} // (if light then {
+  background = palette.base;
+  panel = palette.mantle;
+  surface = palette.crust;
+  hover = palette.surface0;
+  selected = palette.surface1;
+  border = palette.surface2;
+  outline = palette.overlay2;
+  focus = accent;
+  gradientStart = palette.blue;
+  link = palette.blue;
+  highlight = accent;
+  onSelected = palette.text;
+  onAccent = palette.base;
+} else {})

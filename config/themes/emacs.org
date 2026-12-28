@@ -3,6 +3,10 @@
 ;;; early-init.el --- Desktop colors -*- lexical-binding: t; -*-
 ;; Apply after the shared Catppuccin setup. Keep its syntax and package faces.
 (defun desktop-apply-theme-faces ()
+  (when (and (custom-theme-enabled-p 'catppuccin)
+             (not (eq catppuccin-flavor '@flavor@)))
+    (setq catppuccin-flavor '@flavor@)
+    (catppuccin-reload))
   (custom-theme-set-faces
    'user
    '(default ((t (:background "#@background@" :foreground "#@text@"))))
