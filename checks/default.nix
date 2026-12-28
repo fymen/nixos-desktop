@@ -39,4 +39,14 @@ import ./hosts.nix { inherit pkgs nixosConfigurations username cache; } // {
     python3 -IB ${source}/checks/symphony-ready.py -v
     touch "$out"
   '';
+
+  just-check-local = pkgs.runCommand "just-check-local" {
+    nativeBuildInputs = [ pkgs.just pkgs.gitMinimal pkgs.python3 ];
+  } ''
+    # The recipe's shebang refers to /usr/bin/env, absent in the build sandbox.
+    substitute ${../Justfile} Justfile \
+      --replace-fail '#!/usr/bin/env bash' '#!${pkgs.coreutils}/bin/env bash'
+    python3 -IB ${./just-check-local.py} -v
+    touch "$out"
+  '';
 }
