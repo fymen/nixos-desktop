@@ -1,0 +1,60 @@
+{
+  "example": true,
+  "username": "example",
+  "git": {
+    "name": "Example User",
+    "email": "user@example.invalid"
+  },
+  "repos": {
+    "roam": "example/roam.git",
+    "secrets": "example/secrets.git",
+    "pass": "example/pass.git",
+    "blog": "example/blog.git",
+    "emacs": "example/emacs.git"
+  },
+  "passwordStoreKey": "0000000000000000",
+  "cache": {
+    "url": "https://cache.example.invalid?priority=60",
+    "key": "cache.example.invalid-1:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+  },
+  "desktop": {
+    "disks": {
+      "root": "/dev/disk/by-label/example-root",
+      "boot": "/dev/disk/by-label/example-boot",
+      "home": "/dev/disk/by-label/example-home",
+      "swap": "/dev/disk/by-label/example-swap",
+      "data": "/dev/disk/by-label/example-data"
+    },
+    "display": "desc:Example Display",
+    "wallpaper": "lock.png",
+    "avatar": "lock.png",
+    "wired": "eth0"
+  },
+  "ssh": {
+    "oracle": "192.0.2.1",
+    "racknerd": "192.0.2.2",
+    "racknerdV6": "2001:db8::2",
+    "raksmart": "192.0.2.3",
+    "tencent": "192.0.2.4",
+    "vps": "192.0.2.5",
+    "laptopKeyAlias": "192.0.2.6",
+    "jumpPeer": "192.0.2.7",
+    "jumpAlias": "jump-example",
+    "oracleUser": "example",
+    "jumpUser": "example",
+    "tencentUser": "example"
+  },
+  "laptop": {
+    "boot": "/dev/disk/by-label/example-efi",
+    "windowsEsp": "0000-0001",
+    "luks": "/dev/disk/by-partlabel/example-luks",
+    "authorizedKeys": [
+      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA example.invalid"
+    ],
+    "exitAddress": "192.0.2.8",
+    "exitId": "example-node",
+    "homeProfile": "0000000000000000000000000000000000000000000000000000000000000000",
+    "wifi": "wlan0",
+    "subnet": "192.0.2.0/24"
+  }
+}

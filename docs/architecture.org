@@ -1,0 +1,40 @@
+#+TITLE: 从需求定位到配置
+#+OPTIONS: toc:nil
+
+* 主机怎样组成
+
+[[file:../flake.nix][flake.nix]] 的 =mkHost= 为两台主机传入 =inputs= 、 =system= 、 =username= 、 =host= 和 =site= 。每台主机从自己的 =configuration.nix= 导入系统模块，Home Manager 从同目录的 =home.nix= 导入用户模块。两台机器都接入 agenix 和 Home Manager，只有 desktop 接入 Stylix。
+
+=site= 是唯一的主机数据输入。flake 从其中的 =nixos-desktop/parameters.json= 读取参数，=site.file= 按私有仓库相对路径单独导入所需密文和 GPG 公钥。壁纸单独导入并保留原 Home Manager 链接目标。agenix 在系统激活时解密。公开示例沿用同一套模块，密文和公钥使用空文件占位，壁纸使用现有图标。示例只能验证配置结构和断言。真实输入布局与检查命令见 [[file:../README.org][README]]。
+
+主机入口决定模块是否生效。目录名称和文件注释只能帮助定位。例如 [[file:../system/desktop-base.nix][desktop-base.nix]] 目前只由 desktop 使用。两台机器都导入 [[file:../system/tailscale.nix][Tailscale 基础配置]]，也都使用 [[file:../config/bash.nix][Bash]] 和 [[file:../config/git.nix][Git]] 用户配置。
+
+* 去哪里修改
+
+| 需求 | 入口和影响范围 |
+|------+----------------|
+| 两台机器共用的服务 | 先从两个系统入口确认 imports，再改 =system/= 中实际共享的模块 |
+| desktop 登录与显示 | [[file:../system/desktop-base.nix][greetd 和门户]] 启动 Home Manager 提供的 Hyprland，[[file:../hosts/desktop/home.nix][主机参数]]传入[[file:../config/desktop-home.nix][桌面模块]]和[[file:../config/hyprland.nix][会话配置]] |
+| desktop 显卡与休眠 | [[file:../hosts/desktop/configuration.nix][主机配置]]选择驱动和电源管理，[[file:../modules/nvidia-drivers.nix][驱动模块]]提供具体实现 |
+| desktop 网络出口 | [[file:../hosts/desktop/configuration.nix][Tailscale 出口参数]]与[[file:../hosts/desktop/honk.nix][Honk 服务]]共同处理出口流量。运行中的 Honk 入口由 Doona 管理 |
+| laptop 引导与桌面 | [[file:../hosts/laptop/configuration.nix][GRUB、LUKS、SDDM 和 Plasma]]。Windows 使用独立 EFI 分区，保留其引导入口 |
+| laptop 出口切换 | [[file:../hosts/laptop/configuration.nix][systemd 单元]]运行[[file:../scripts/tailscale_exit_failover.py][故障切换脚本]]，只有脚本主动回退过才恢复原出口 |
+| laptop 媒体服务 | [[file:../hosts/laptop/media.nix][Jellyfin、Samba 和防火墙]]调用[[file:../scripts/laptop-media.sh][网络切换钩子]]。Wi-Fi 切换先撤销旧许可，仅在确认家庭网络时重新放行 |
+| 软件包与辅助工具 | =packages/= 放打包定义，=scripts/= 放运行逻辑。沿引用找到实际安装位置或调用它的服务 |
+
+* 怎样确认影响
+
+从主机入口沿 =imports= 、 =import= 、 =callPackage= 和脚本路径追踪调用方。修改共享设置时核对两台机器最终合并的选项。例如查看两台机器的出口参数，可以在持有私参的可信本机运行
+
+#+begin_src sh
+repo="$HOME/projects/personal/secrets"
+rev=$(git -C "$repo" rev-parse --verify HEAD) || exit 1
+site="git+file://$repo?rev=$rev"
+for host in desktop laptop; do
+  printf '%s\n' "$host"
+  nix eval --offline --no-write-lock-file --override-input site "$site" --json \
+    ".#nixosConfigurations.$host.config.services.tailscale.extraSetFlags"
+done
+#+end_src
+
+行为约束放在 [[file:../checks/hosts.nix][主机断言]]，涉及多步判断的脚本使用隔离的行为测试。需要改变既有约束时，先核对用户意图与影响，再同步修改实现、测试和相关说明。验证方法见 [[file:../README.org::#verification][README]]。

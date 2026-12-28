@@ -1,0 +1,61 @@
+#+TITLE: desktop 上的 Symphony 操作与验收
+#+OPTIONS: toc:nil
+
+* 运行边界
+
+服务只轮询 =fymen/nixos-desktop= 的开放 Issue。每分钟检查一次，最多同时处理两个 =ready= 任务。先读[[file:agent-maintenance.org][建设方案]]和[[file:../AGENTS.md][维护约定]]。未获授权不发布、不改系统。
+
+- 专用 GitHub 细粒度令牌仅选择本仓库。Contents、Issues、Pull requests 需读写，Actions 和 Metadata 只读。不要授予 Workflows 或管理权限，不复用个人 =gh= 登录。令牌只保存在本机 =~/.config/nixos-desktop-clean-symphony/github-token= ，权限 0600。使用终端隐藏输入，不把令牌放在命令行或 Nix 表达式中。
+- 令牌由服务读入。Git 初始化时通过临时 credential helper 认证，不存入 URL。Codex 用 Symphony 的 =github_api= 写回。工具权限取决于所用令牌，分支约定没有强制隔离效果。若无独立分支保护，令牌技术上能写主分支。只放行可信、已明确授权的任务。
+- 每个任务使用独立克隆和 =codex/GH-编号= 分支。工作区的 =.git= 只读。提交通过 GitHub API 快进本单分支，工作区 HEAD 可能落后于已交付版本。
+- 控制台、工作区、日志和登录状态留在本机。不要把原始日志或凭证当作验收证据发布。关闭任务前先确认结果已保存，Symphony 可清理终态任务工作区。
+
+* 隔离与本地验收
+
+[[file:../packages/symphony.nix][启动脚本]]校验工作区的真实路径、数字工单号和独立的 =.git= 目录。Bubblewrap 清空继承环境，隔离进程、IPC 和主机名。只读挂载 Nix =closureInfo= 列出的工具依赖、CA 证书、DNS 解析配置和 Codex 强制策略。其余 store 对象、Nix daemon、个人家目录、GitHub 令牌和其他工单目录不挂载。工作目录和专用 Codex 状态需要可写。
+
+受信的 App Server 需要网络和独立登录。各工单仍共用此登录。模型启动的命令使用 =workspace-write= ，关闭网络和额外审批，并通过 [[https://learn.chatgpt.com/docs/enterprise/managed-configuration][Codex 托管配置]]限制读取登录文件、会话、历史、数据库和日志。GitHub 工具由调度器单独提供。上述限制不能代替 GitHub 分支保护，不能把共享登录用于相互不信任的租户。公开仓库的 Issue、评论和分支内容均视为不可信输入。
+
+在已缓存依赖、允许非特权用户命名空间的可信 Linux 主机，从仓库根运行以下检查。需要 Python 3、Git、Nix、=unshare= 和 =timeout= 。测试使用临时目录及假凭据，验证跨工作区访问、非依赖 store 文件、环境变量、只读挂载和内层命令限制。另在断网命名空间发起真实的 =initialize= 和 =thread/start= ，不发送模型请求或访问 GitHub。
+
+#+begin_src sh
+python3 -B checks/symphony-sandbox.py
+#+end_src
+
+* 登录和启用
+
+此配置使用独立的 =nixos-desktop-clean-symphony= 单元、状态目录、缓存和令牌路径。首次启用前确认 [[file:../WORKFLOW.md][工作流]] 的 tracker、克隆地址、API 路径及服务描述中的 =fymen/nixos-desktop= 均指向预期目标。新目标尚未确定或仍指向旧仓库时不要启动。禁止复用旧服务的令牌、登录、克隆和任务记录。
+
+先确认没有其他实例占用端口，检查现存 =ready= 任务。仅在授权后操作。以下假定使用默认 XDG 路径和 Bash。独立登录示例只在首次使用或登录过期时运行。
+
+#+begin_src sh
+state="$HOME/.local/state/nixos-desktop-clean-symphony"
+install -d -m 700 "$state" "$state/.codex"
+HOME="$state" CODEX_HOME="$state/.codex" codex login --device-auth
+#+end_src
+
+从已确认的版本构建。保留 =package= 作为 Nix GC root。首次安装才需执行 =link= 和 =enable= 。已有服务先确认 FragmentPath 指向同一稳定链接，确认没有在途任务后再更新。缺凭证时服务不会接单。
+
+#+begin_src sh
+unit=nixos-desktop-clean-symphony.service
+nix build --offline --no-update-lock-file --out-link "$state/package" .#symphony
+systemctl --user link "$state/package/share/systemd/user/$unit"
+systemctl --user enable "$unit"
+systemctl --user daemon-reload
+systemctl --user restart "$unit"
+systemctl --user is-active "$unit"
+curl --noproxy '*' -fsS http://127.0.0.1:4178/api/v1/state
+#+end_src
+
+升级前另存旧包的 GC root，失败时将 =package= 链接切回已保留的旧包，重新加载并重启该用户服务。紧急暂停用 =systemctl --user stop nixos-desktop-clean-symphony.service= ，确认工单、分支和工作区状态后再恢复。不需要切换 NixOS。
+
+升级 Symphony 或 Codex 后用真实 App Server 验证 =thread/start= 。仅验证登录和控制台无法发现协议不兼容。Symphony 0.0.3 默认发送 =reject= ，Codex 0.171 拒绝此值。[[file:../WORKFLOW.md][工作流]]显式使用 =granular= 并关闭全部额外审批请求。遇到 =unknown variant= 时先暂停派工，核对双方协议，勿以自动批准绕过错误。
+
+* 接单和返工验收
+
+1. 使用[[file:../.github/ISSUE_TEMPLATE/maintenance.md][维护任务模板]]。由仓库所有者确认目标、验收条件、允许操作和依赖。首单先单独放行。未放行任务不加 =ready= 。
+2. 核实 =GH-编号= 工作区、对应分支及单条 Workpad。交付后先核实 Draft PR、提交 SHA、检查和记录，再确认 =ready= 已移除。检查多轮轮询没有重复派单。出现重试循环时移除 =ready= 或暂停服务，检查原因。单次轮数不限制总重试次数。
+3. 需要返工时在原单记录反馈和目标 SHA，移除旧的等待标签，再加 =ready= 。同时放行另一张不冲突的工单。核实两个工作区和分支互不影响，原单复用原 PR 和 Workpad。等待评审时不自动合并。
+4. [[file:../.github/workflows/checks.yml][PR 检查]]只使用公开输入。共享改动、flake 或 desktop 配置按[[file:../README.org::#verification][验证约定]]在受信环境复核对应提交。区分 PR head 和 GitHub 的合并测试提交。CI 无法启动、检查失败或私有输入缺失时标明未通过的范围。
+
+[[https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens#fine-grained-personal-access-tokens-limitations][细粒度个人令牌不支持 Checks API]]。用 =github_api= 查询 [[https://docs.github.com/en/rest/actions/workflow-runs#list-workflow-runs-for-a-workflow][Actions 工作流运行记录]]，限定 =checks.yml= 、 =pull_request= 事件和当前 PR 的 =head_sha= 。核实 PR 编号与分支，记录最新匹配运行的链接与结论。只有提交未变且该次运行已完成并成功时才能标记通过。没有匹配项或仍在运行时标明待确认，禁止拿旧结果替代。

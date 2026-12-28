@@ -1,0 +1,90 @@
+#+TITLE: nixos-desktop
+#+OPTIONS: toc:nil
+
+由 Agent 维护的两台个人电脑配置。仓库以 [[file:flake.nix][flake.nix]] 定义系统和 Home Manager，以 [[file:flake.lock][flake.lock]] 锁定输入。接手任务先读 [[file:AGENTS.md][维护约定]]，按[[file:docs/architecture.org][架构说明]]定位改动。
+
+| 主机 | 图形会话 | 系统入口 | 用户入口 |
+|------+----------+----------+----------|
+| desktop | greetd、Hyprland、Stylix | [[file:hosts/desktop/configuration.nix][系统配置]] | [[file:hosts/desktop/home.nix][用户配置]] |
+| laptop | SDDM、Plasma 6 | [[file:hosts/laptop/configuration.nix][系统配置]] | [[file:hosts/laptop/home.nix][用户配置]] |
+
+* 许可
+
+项目自有代码和文档采用 [[file:LICENSE][MIT 许可证]]。Catppuccin 调色板及上游依赖见[[file:THIRD_PARTY.org][第三方来源与许可]]。
+
+* 主机私参
+
+默认的 =site= 输入是[[file:checks/example/nixos-desktop/parameters.json][合成示例]]。它只供检查使用，=nixosConfigurations= 为空。真实主机使用 =mysecrets= 私有仓库的一个明确提交。两台主机共享该输入，主机参数和凭据由各自的模块选取。
+
+| 私有仓库的相对路径 | 用途 |
+|--------------------+------|
+| 根目录的 =*.age= 和 =gpg-keys.pub= | 保留既有密文和 GPG 公钥。接收者规则见私有仓库的 =secrets.nix= |
+| =nixos-desktop/parameters.json= | 用户、Git、SSH、硬件、网络、缓存及桌面参数。字段见示例，真实参数不含 =example= 标记 |
+| =nixos-desktop/age/yamabiko/tsubasa.age= 和 =nixos-desktop/age/yamabiko-oracle/tsubasa.age= | 两份原始密文由 agenix 和 systemd 凭据提供给对应服务。两份都有额外接收者，重加密前须补齐各自的公钥 |
+| =nixos-desktop/age/llama.env.age= | desktop 激活时由 agenix 提供 =/run/agenix/llama-env= 。gptel 按需读取 =LLAMA_API_KEY= ，本地 llama.cpp 默认关闭 |
+| =nixos-desktop/wallpapers/= | 保留整套原文件及文件名，供 Stylix、Home Manager、Rofi 和锁屏使用 |
+
+仅在可信代码上使用私参。用 =git+file= 读取已提交的版本，避免将工作区和 Git 元数据作为目录输入。Nix 会把该提交的文件树复制到本机 store，普通用户能读取参数、图片和密文。私钥、明文令牌和解密结果必须留在输入之外。CI 和 Symphony 工作区只使用示例，私有地址和提交号不写入本仓库或 =flake.lock= 。
+
+* 验证
+:PROPERTIES:
+:CUSTOM_ID: verification
+:END:
+
+在仓库根目录使用已启用 flakes 和 nix-command 的 Nix。目标平台为 =x86_64-linux= 。以下命令不激活系统，不更新锁文件。先用公开输入检查。
+
+#+begin_src sh
+git diff --check
+nix flake check --offline --no-update-lock-file -L
+#+end_src
+
+真实主机验收时，先在可信本机检出 =mysecrets= 的目标版本。下面以 Home Manager 约定的本地目录为例。复现时使用同一对代码和私参提交，=nix eval= 和 =nix build= 使用相同的输入覆盖。
+
+#+begin_src sh
+repo="$HOME/projects/personal/secrets"
+rev=$(git -C "$repo" rev-parse --verify HEAD) || exit 1
+site="git+file://$repo?rev=$rev"
+nix flake check --offline --no-write-lock-file --override-input site "$site" -L
+#+end_src
+
+两种完整检查都会求值相应的两台主机系统派生，并构建四项小型检查。单独排查公开示例时，可将下列命令末尾的 =laptop= 换成表中任一检查名。
+
+#+begin_src sh
+nix build --offline --no-update-lock-file --no-link -L .#checks.x86_64-linux.laptop
+#+end_src
+
+| 检查名 | 覆盖范围 |
+|--------+----------|
+| =desktop= | 公共断言、Hyprland 会话、显卡电源管理、家庭出口、到 laptop 的 SSH 配置 |
+| =laptop= | 公共断言、Plasma 会话、双启动、公钥登录、缓存信任、出口故障切换和媒体访问范围 |
+| =syntax= | 解析仓库中的 Nix 和 Bash 文件，编译检查 Python 源码 |
+| =laptop-network= | 用模拟的时间、Tailscale、NetworkManager 和 iptables 测试两个真实脚本 |
+
+公共断言覆盖主机和用户身份、状态版本、EFI、网络、SSH、权限及自动更新。主机断言失败时，按报错的主机名和检查名查 [[file:checks/hosts.nix][断言定义]]。脚本检查入口见 [[file:checks/default.nix][检查定义]]。
+
+** 常见情况
+
+- 想先看求值结果时，运行 =nix flake check --offline --no-update-lock-file --no-build= 。此命令不会运行语法和网络脚本测试。
+- 想确认需要多少构建时，在单项的 =nix build= 命令中加 =--dry-run= 。离线模式优先使用已有输入，缺少缓存时仍可能需要本地构建。
+- 新文件没有进入 flake 时，用 =git status --short= 核对。Git flake 只包含 Git 已知的文件。可对本次新增的必要文件使用 =git add -N -- 文件路径= ，让 Nix 读取工作区内容，同时保留已有暂存区内容。
+- 缺少私有仓库或目标提交时，继续独立检查，在结果中注明哪些主机只验证了示例。不要用示例替换真实参数或密钥。
+
+这些检查没有启动虚拟机或连接实机。双启动是否可用、服务是否运行、网络是否可达和桌面是否可操作，仍需单独验收。
+
+* desktop 上的 Symphony
+
+[[file:packages/symphony.nix][独立 Nix 包]]固定 Symphony 版本、工具路径与 [[file:WORKFLOW.md][工作流快照]]。用户服务 =nixos-desktop-clean-symphony.service= 只监听 [[http://127.0.0.1:4178/][本机控制台]]。启用前核对目标仓库和端口，使用全新状态目录、本仓库专用 GitHub 令牌和独立的 Codex 登录。部署需单独授权。详见[[file:docs/symphony.org][操作与验收]]和[[file:docs/agent-maintenance.org][建设方案]]。
+
+#+begin_src sh
+# 在可信的 Linux 主机上离线验证隔离，无需登录或运行服务。
+python3 -B checks/symphony-sandbox.py
+#+end_src
+
+仅在已启用本服务、已核实端口归属时检查运行状态。
+
+#+begin_src sh
+systemctl --user status nixos-desktop-clean-symphony.service
+curl --noproxy '*' -fsS http://127.0.0.1:4178/api/v1/state
+#+end_src
+
+GitHub Actions 在面向 =main= 的 PR 上运行 =syntax= 、 =laptop-network= 和 =laptop= 。完整检查仍需在有私有输入的受信环境执行。提交工作流不会直接更新已部署服务，合并 PR 不会激活任一台主机。
