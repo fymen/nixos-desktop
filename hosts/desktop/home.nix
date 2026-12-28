@@ -232,6 +232,7 @@ in
     evince
 
     libreoffice
+    feishu
     # Sound volume control
     pavucontrol
 
