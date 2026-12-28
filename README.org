@@ -118,4 +118,4 @@ systemctl --user status nixos-desktop-clean-symphony.service
 curl --noproxy '*' -fsS http://127.0.0.1:4178/api/v1/state
 #+end_src
 
-GitHub Actions 在面向 =main= 的 PR 上运行 =syntax= 、 =laptop-network= 和 =laptop= 。完整检查仍需在有私有输入的受信环境执行。提交工作流不会直接更新已部署服务，合并 PR 不会激活任一台主机。
+面向 =main= 的 PR 由 [[file:.github/workflows/checks.yml][GitHub Actions]] 的 =public-inputs= 作业运行 =syntax= 、 =laptop-network= 、 =laptop= 和 =desktop= 。两台主机都使用公开示例求值并检查断言。真实私参验收仍需在受信环境执行。提交工作流不会直接更新已部署服务，合并 PR 不会激活任一台主机。
