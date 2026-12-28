@@ -232,7 +232,9 @@ in
     evince
 
     libreoffice
-    feishu
+    (feishu.override {
+      commandLineArgs = "--ozone-platform=wayland --enable-wayland-ime --wayland-text-input-version=3";
+    })
     # Sound volume control
     pavucontrol
 
