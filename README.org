@@ -67,10 +67,16 @@ nix flake check --offline --no-update-lock-file -L
 
 #+begin_src sh
 repo="$HOME/projects/personal/secrets"
-rev=$(git -C "$repo" rev-parse --verify HEAD) || exit 1
+prefix=$(git -C "$repo" rev-parse --show-prefix) && test -z "$prefix" || exit 1
+rev=$(git -C "$repo" rev-parse --verify 'HEAD^{commit}') || exit 1
 site="git+file://$repo?rev=$rev"
+hosts=$(nix eval --offline --no-write-lock-file --override-input site "$site" \
+  --json .#nixosConfigurations --apply 'hosts: hosts ? desktop && hosts ? laptop') || exit 1
+test "$hosts" = true || exit 1
 nix flake check --offline --no-write-lock-file --override-input site "$site" -L
 #+end_src
+
+=just check-local= 先确认同一提交导出两台主机的配置。带有 =example=true= 的提交仍能通过示例检查，但不会导出主机配置，因此本地验收会提前退出。
 
 两种完整检查都会求值相应的两台主机系统派生，并构建四项小型检查。单独排查公开示例时，可将下列命令末尾的 =laptop= 换成表中任一检查名。
 

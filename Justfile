@@ -36,6 +36,12 @@ _local action:
     site="git+file://$repo?rev=$rev"
     flags=(--no-write-lock-file --override-input site "$site")
     if [[ $1 == check-local ]]; then
+        hosts=$(nix eval --offline "${flags[@]}" --json .#nixosConfigurations \
+            --apply 'hosts: hosts ? desktop && hosts ? laptop')
+        if [[ $hosts != true ]]; then
+            echo "私参提交未提供 desktop 和 laptop 配置，不能用示例验收" >&2
+            exit 1
+        fi
         exec nix flake check --offline "${flags[@]}" -L
     fi
     host=$(uname -n)
