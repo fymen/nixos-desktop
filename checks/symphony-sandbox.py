@@ -48,6 +48,7 @@ def check_thread(worker, cwd, env):
                 "request_permissions": False, "skill_approval": False,
             }},
         }, 2)
+        assert (result["model"], result["reasoningEffort"]) == ("gpt-6.2-sol", "medium")
         policy = result["sandbox"]
         if policy["type"] != "workspaceWrite" or policy["networkAccess"] or policy["writableRoots"]:
             raise RuntimeError("unexpected thread policy")
@@ -100,10 +101,8 @@ def check(home):
         test ! -w /review
         test ! -e "$1"
         test -z "${GITHUB_TOKEN+x}${GH_TOKEN+x}${SECRET_TEST+x}"
-        test -r /review-schema.json
+        test ! -s "$CODEX_HOME/config.toml"
         just --version
-        codex exec --ignore-user-config --ephemeral --sandbox read-only \
-          --output-schema /review-schema.json --help >/dev/null
     """, "probe", workspace], env=dict(env, REVIEW_TREE=str(review_tree)), cwd=workspace, check=True)
     (workspace / "editable").stat()
     sp.run([sandbox, "codex", "sandbox", "-P", ":workspace", "--include-managed-config",

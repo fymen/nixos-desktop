@@ -1,12 +1,17 @@
 """Offline checks for Symphony's pre-run authorization hook."""
 
+import io
+import json
 import runpy
+import tempfile
+from types import SimpleNamespace
 from pathlib import Path
 from unittest import TestCase, main
 
 gate = Path(__file__).resolve().parents[1] / "scripts/symphony_ready.py"
 module = runpy.run_path(str(gate))
 authorized, review = module["authorized"], module["review"]
+usage = runpy.run_path(str(gate.with_name("symphony_usage.py")))
 
 ISSUE = dict(number=5, title="task", state="open", labels=[{"name": "ready"}],
              repository_url="https://api.github.com/repos/fymen/nixos-desktop")
@@ -125,6 +130,62 @@ class ReviewTest(TestCase):
         with self.assertRaises(ValueError):
             self.check(self.fail)
         self.assertFalse(self.posts)
+
+
+class UsageTest(TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.directory = Path(tmp.name) / "usage"
+        self.start = dict(id=2, result=dict(thread=dict(id="thread1"), model="actual",
+                          reasoningEffort="medium", sandbox=dict(type="readOnly", networkAccess=False)))
+
+    def test_totals_are_snapshots_and_no_content_is_logged(self):
+        u = usage["Usage"]("developer", "GH-7", self.directory)
+        u.observe(self.start)
+        for thread, total in [("thread1", 3), ("thread1", 9), ("other", 42)]:
+            u.observe(dict(method="thread/tokenUsage/updated", params=dict(threadId=thread,
+                tokenUsage=dict(total=dict(totalTokens=total, cachedInputTokens=2, extra="private")))))
+        u.observe(dict(method="model/rerouted", params=dict(threadId="thread1", toModel="fallback")))
+        u.observe(dict(method="turn/completed", params=dict(threadId="thread1",
+                       turn=dict(status="completed", items=["private"]))))
+        path, = self.directory.iterdir()
+        data = json.loads(path.read_text())
+        self.assertNotIn("private", path.read_text())
+        self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+        self.assertEqual(data["tokens"]["totalTokens"], 9)
+        self.assertEqual(data["tokens"]["cachedInputTokens"], 2)
+        self.assertEqual((data["initialModel"], data["model"]), ("actual", "fallback"))
+
+    def test_review_requires_read_only_and_completed_turn(self):
+        answer = '{"verdict":"pass","summary":"private"}'
+        messages = [dict(id=1, result={}), self.start,
+                    dict(method="item/completed", params=dict(threadId="thread1",
+                         item=dict(type="agentMessage", text=answer))),
+                    dict(method="turn/completed", params=dict(threadId="thread1",
+                         turn=dict(status="completed")))]
+
+        def invoke():
+            proc = SimpleNamespace(stdin=io.StringIO(), stdout=map(json.dumps, messages))
+            u = usage["Usage"]("reviewer", "GH-7", self.directory)
+            result = usage["review"](proc, u, "private", {"type": "object"})
+            calls = [json.loads(line) for line in proc.stdin.getvalue().splitlines()]
+            self.assertTrue(calls[2]["params"]["ephemeral"])
+            self.assertEqual(calls[3]["params"]["outputSchema"], {"type": "object"})
+            return result
+
+        self.assertEqual(invoke(), answer)
+        record = json.loads((self.directory / "thread1.json").read_text())
+        self.assertEqual((record["role"], record["effort"]), ("reviewer", "medium"))
+        self.assertIsNone(record["tokens"])
+        self.assertNotIn("private", str(record))
+        messages[-1]["params"]["turn"]["status"] = "failed"
+        with self.assertRaises(RuntimeError):
+            invoke()
+        messages[-1]["params"]["turn"]["status"] = "completed"
+        self.start["result"]["sandbox"]["networkAccess"] = True
+        with self.assertRaises(RuntimeError):
+            invoke()
 
 
 if __name__ == "__main__":
