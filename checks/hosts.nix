@@ -41,7 +41,13 @@ let
     else
       # Force NixOS and Home Manager evaluation without building the system closure.
       builtins.seq c.system.build.toplevel.drvPath
-        (pkgs.writeText "${name}-checks" (lib.concatLines (builtins.attrNames tests)));
+        (pkgs.writeTextFile {
+          name = "${name}-checks";
+          text = lib.concatLines (builtins.attrNames tests);
+          checkPhase = lib.optionalString (name == "desktop") ''
+            bash ${./honk-route.sh} ${../scripts/honk-route.sh}
+          '';
+        });
 in
 {
   desktop = checkHost "desktop" "25.05" ({ c, home, starts, ... }: {
