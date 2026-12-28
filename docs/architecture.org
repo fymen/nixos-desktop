@@ -17,6 +17,7 @@
 | desktop 登录与显示 | [[file:../system/desktop-base.nix][greetd 和门户]] 启动 Home Manager 提供的 Hyprland，[[file:../hosts/desktop/home.nix][主机参数]]传入[[file:../config/desktop-home.nix][桌面模块]]和[[file:../config/hyprland.nix][会话配置]] |
 | desktop 显卡与休眠 | [[file:../hosts/desktop/configuration.nix][主机配置]]选择驱动和电源管理，[[file:../modules/nvidia-drivers.nix][驱动模块]]提供具体实现 |
 | desktop 网络出口 | [[file:../hosts/desktop/configuration.nix][Tailscale 出口参数]]与[[file:../hosts/desktop/honk.nix][Honk 服务]]共同处理出口流量。运行中的 Honk 入口由 Doona 管理 |
+| desktop 上的 Symphony | 服务独立于主机系统构建，见[[file:../packages/symphony.nix][打包定义]]和[[file:symphony.org][操作说明]] |
 | laptop 引导与桌面 | [[file:../hosts/laptop/configuration.nix][GRUB、LUKS、SDDM 和 Plasma]]。Windows 使用独立 EFI 分区，保留其引导入口 |
 | laptop 出口切换 | [[file:../hosts/laptop/configuration.nix][systemd 单元]]运行[[file:../scripts/tailscale_exit_failover.py][故障切换脚本]]，只有脚本主动回退过才恢复原出口 |
 | laptop 媒体服务 | [[file:../hosts/laptop/media.nix][Jellyfin、Samba 和防火墙]]调用[[file:../scripts/laptop-media.sh][网络切换钩子]]。Wi-Fi 切换先撤销旧许可，仅在确认家庭网络时重新放行 |
