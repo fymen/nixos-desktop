@@ -1,0 +1,23 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:recommended",
+    "helpers:pinGitHubActionDigests",
+    "schedule:weekly",
+    ":maintainLockFilesWeekly"
+  ],
+  "timezone": "Asia/Shanghai",
+  "enabledManagers": ["nix", "github-actions"],
+  "nix": { "enabled": true },
+  "packageRules": [
+    {
+      "description": "仅由 Nix 维护 flake.lock，避免同名间接依赖被误认成根输入。",
+      "matchManagers": ["nix"],
+      "matchDepNames": ["*"],
+      "enabled": false
+    }
+  ],
+  "prConcurrentLimit": 2,
+  "draftPR": true,
+  "automerge": false
+}
