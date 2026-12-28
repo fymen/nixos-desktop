@@ -28,8 +28,15 @@ import ./hosts.nix { inherit pkgs nixosConfigurations username cache; } // {
     nativeBuildInputs = [ pkgs.python3 ];
   } ''
     cd ${source}
-    python3 -B -m unittest discover -s checks
+    python3 -B -m unittest discover -s checks -v
     bash checks/laptop-media.sh
+    touch "$out"
+  '';
+
+  symphony-ready = pkgs.runCommand "symphony-ready" {
+    nativeBuildInputs = [ pkgs.python3 ];
+  } ''
+    python3 -IB ${source}/checks/symphony-ready.py -v
     touch "$out"
   '';
 }

@@ -78,7 +78,7 @@ nix flake check --offline --no-write-lock-file --override-input site "$site" -L
 
 =just check-local= 先确认同一提交导出两台主机的配置。带有 =example=true= 的提交仍能通过示例检查，但不会导出主机配置，因此本地验收会提前退出。
 
-两种完整检查都会求值相应的两台主机系统派生，并构建四项小型检查。单独排查公开示例时，可将下列命令末尾的 =laptop= 换成表中任一检查名。
+两种完整检查都会求值相应的两台主机系统派生，并构建下表中的检查。单独排查公开示例时，可将下列命令末尾的 =laptop= 换成表中任一检查名。
 
 #+begin_src sh
 nix build --offline --no-update-lock-file --no-link -L .#checks.x86_64-linux.laptop
@@ -90,6 +90,7 @@ nix build --offline --no-update-lock-file --no-link -L .#checks.x86_64-linux.lap
 | =laptop= | 公共断言、Plasma 会话、双启动、公钥登录、缓存信任、出口故障切换和媒体访问范围 |
 | =syntax= | 解析仓库中的 Nix 和 Bash 文件，编译检查 Python 源码 |
 | =laptop-network= | 用模拟的时间、Tailscale、NetworkManager 和 iptables 测试两个真实脚本 |
+| =symphony-ready= | 离线验证所有者放行、撤销、独立评审的提交绑定、去重和轮次上限 |
 
 公共断言覆盖主机和用户身份、状态版本、EFI、网络、SSH、权限及自动更新。主机断言失败时，按报错的主机名和检查名查 [[file:checks/hosts.nix][断言定义]]。脚本检查入口见 [[file:checks/default.nix][检查定义]]。
 
@@ -118,4 +119,4 @@ systemctl --user status nixos-desktop-clean-symphony.service
 curl --noproxy '*' -fsS http://127.0.0.1:4178/api/v1/state
 #+end_src
 
-面向 =main= 的 PR 由 [[file:.github/workflows/checks.yml][GitHub Actions]] 的 =public-inputs= 作业运行 =syntax= 、 =laptop-network= 、 =laptop= 和 =desktop= 。两台主机都使用公开示例求值并检查断言。真实私参验收仍需在受信环境执行。提交工作流不会直接更新已部署服务，合并 PR 不会激活任一台主机。
+面向 =main= 的 PR 由 [[file:.github/workflows/checks.yml][GitHub Actions]] 的 =public-inputs= 作业运行[[#verification][上表中的全部检查]]。两台主机都使用公开示例求值并检查断言。真实私参验收仍需在受信环境执行。提交工作流不会直接更新已部署服务，合并 PR 不会激活任一台主机。
