@@ -1,6 +1,6 @@
 { lib, fetchurl, runCommand, writeShellScript, writeText, closureInfo, bash, coreutils, findutils
 , gawk, gnugrep, gnused, gitMinimal, codex, nix, cacert, bubblewrap, ripgrep
-, python3, jq, diffutils, which }:
+, python3, jq, diffutils, which, just }:
 
 let
   version = "0.0.3";
@@ -10,7 +10,7 @@ let
   };
   tools = [
     bash coreutils findutils gawk gnugrep gnused gitMinimal codex nix ripgrep
-    python3 jq diffutils which bubblewrap
+    python3 jq diffutils which bubblewrap just
   ];
   path = lib.makeBinPath tools;
   runtime = closureInfo { rootPaths = tools ++ [ cacert ]; };
@@ -26,7 +26,17 @@ let
     ]
   '';
 
-  sandbox = writeShellScript "symphony-sandbox" ''
+  reviewSchema = writeText "review-schema.json" (builtins.toJSON {
+    type = "object";
+    properties = {
+      verdict = { type = "string"; enum = [ "pass" "rework" "decision" ]; };
+      summary.type = "string";
+    };
+    required = [ "verdict" "summary" ];
+    additionalProperties = false;
+  });
+
+  mkSandbox = review: writeShellScript "symphony-sandbox" ''
     set -euo pipefail
     [[ $HOME == "$(${coreutils}/bin/realpath -e -- "$HOME")" ]]
     [[ $CODEX_HOME == "$HOME/.codex" && -d $CODEX_HOME && ! -L $CODEX_HOME ]]
@@ -52,8 +62,20 @@ let
       --setenv PATH ${path} --setenv SHELL ${bash}/bin/bash \
       --setenv SSL_CERT_FILE ${cacert}/etc/ssl/certs/ca-bundle.crt \
       --setenv HOME /home/worker --setenv CODEX_HOME /home/worker/.codex \
-      --bind "$CODEX_HOME" /home/worker/.codex --bind "$PWD" "$PWD" \
-      --ro-bind "$PWD/.git" "$PWD/.git" --chdir "$PWD" -- "$@"
+      --bind "$CODEX_HOME" /home/worker/.codex \
+      ${if review then ''
+        --ro-bind "$REVIEW_TREE" /review --chdir /review \
+        --ro-bind ${reviewSchema} /review-schema.json -- "$@"
+      '' else ''
+        --bind "$PWD" "$PWD" --ro-bind "$PWD/.git" "$PWD/.git" --chdir "$PWD" -- "$@"
+      ''}
+  '';
+
+  sandbox = mkSandbox false;
+  reviewSandbox = mkSandbox true;
+  reviewer = writeShellScript "symphony-reviewer" ''
+    exec ${reviewSandbox} ${codex}/bin/codex exec --ignore-user-config --ephemeral \
+      --sandbox read-only --output-schema /review-schema.json -
   '';
 
   worker = writeShellScript "symphony-codex" ''
@@ -61,6 +83,7 @@ let
   '';
 
   readyCheck = writeShellScript "symphony-ready" ''
+    export SYMPHONY_REVIEWER=${reviewer}
     exec ${python3}/bin/python3 -I ${../scripts/symphony_ready.py}
   '';
 
@@ -80,7 +103,7 @@ let
   '';
 in
 runCommand "openai-symphony-${version}" {
-  passthru = { inherit sandbox worker readyCheck; };
+  passthru = { inherit sandbox worker readyCheck reviewSandbox reviewer; };
   meta.mainProgram = "symphony";
 } ''
   install -Dm755 ${binary} "$out/bin/symphony"

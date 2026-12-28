@@ -91,6 +91,20 @@ def check(home):
         test -r "$CODEX_HOME/auth.json"
         test -r "$CODEX_HOME/sessions/test"
     """, "probe", marker], env=env, cwd=workspace, check=True)
+    review_tree = home / "snapshot"
+    review_tree.mkdir()
+    (review_tree / "marker").touch()
+    sp.run([build(".reviewSandbox"), "bash", "-euc", """
+        test "$PWD" = /review
+        test -f marker && test ! -w marker
+        test ! -w /review
+        test ! -e "$1"
+        test -z "${GITHUB_TOKEN+x}${GH_TOKEN+x}${SECRET_TEST+x}"
+        test -r /review-schema.json
+        just --version
+        codex exec --ignore-user-config --ephemeral --sandbox read-only \
+          --output-schema /review-schema.json --help >/dev/null
+    """, "probe", workspace], env=dict(env, REVIEW_TREE=str(review_tree)), cwd=workspace, check=True)
     (workspace / "editable").stat()
     sp.run([sandbox, "codex", "sandbox", "-P", ":workspace", "--include-managed-config",
             "--", "bash", "-euc", """
