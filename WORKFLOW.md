@@ -104,7 +104,7 @@ review comments yourself. The separate read-only Codex reviewer runs before you.
 3. Run git diff --check, inspect new files, and run relevant direct tests. For laptop
    network code run python3 -B -m unittest discover -s checks and bash checks/laptop-media.sh.
    For Nix syntax use nix-instantiate --store dummy:// --parse. The shell has no daemon.
-   CI runs syntax, laptop-network and laptop checks on the PR. Require trusted full
+   CI runs the public checks listed in .github/workflows/checks.yml. Require trusted full
    flake validation for shared or flake changes and host checks for configuration before
    acceptance. Record pending checks separately. Do not claim builds or deployment.
    Fix failures in scope. Stop on recurring failures or external blockers.

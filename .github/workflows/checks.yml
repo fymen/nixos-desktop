@@ -16,7 +16,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
-      - name: Run checks without desktop secrets
+      - name: Run public flake checks for both hosts
         run: |
           nix build --no-update-lock-file --no-link -L \
-            .#checks.x86_64-linux.{syntax,laptop-network,laptop}
+            .#checks.x86_64-linux.{syntax,laptop-network,laptop,desktop}
