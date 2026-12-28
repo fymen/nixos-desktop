@@ -65,7 +65,7 @@ let
       --bind "$CODEX_HOME" /home/worker/.codex \
       ${if review then ''
         --ro-bind "$REVIEW_TREE" /review --chdir /review \
-        --ro-bind ${reviewSchema} /review-schema.json -- "$@"
+        --ro-bind ${writeText "empty-review-config.toml" ""} /home/worker/.codex/config.toml -- "$@"
       '' else ''
         --bind "$PWD" "$PWD" --ro-bind "$PWD/.git" "$PWD/.git" --chdir "$PWD" -- "$@"
       ''}
@@ -73,14 +73,13 @@ let
 
   sandbox = mkSandbox false;
   reviewSandbox = mkSandbox true;
-  reviewer = writeShellScript "symphony-reviewer" ''
-    exec ${reviewSandbox} ${codex}/bin/codex exec --ignore-user-config --ephemeral \
-      --sandbox read-only --output-schema /review-schema.json -
+  agent = role: model: isolation: writeShellScript "symphony-${role}" ''
+    exec ${python3}/bin/python3 -I ${../scripts/symphony_usage.py} ${role} ${reviewSchema} \
+      ${isolation} ${codex}/bin/codex -c 'model="${model}"' \
+      -c 'model_reasoning_effort="medium"' app-server
   '';
-
-  worker = writeShellScript "symphony-codex" ''
-    exec ${sandbox} ${codex}/bin/codex app-server
-  '';
+  reviewer = agent "reviewer" "gpt-6.3-astra" reviewSandbox;
+  worker = agent "developer" "gpt-6.2-sol" sandbox;
 
   readyCheck = writeShellScript "symphony-ready" ''
     export SYMPHONY_REVIEWER=${reviewer}

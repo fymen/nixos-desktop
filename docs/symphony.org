@@ -21,13 +21,26 @@
 每次运行只执行一个开发回合。开发 Agent 创建或快进 Draft PR 后把进度写入原 Workpad，保留 =ready= 并结束该回合。Symphony 原生的活跃任务续跑机制再次调用 =before_run= 。已存在的 Draft PR 在放行后直接进入同一检查。无需定时器或单独的 GitHub Actions 写入凭证。
 
 1. 钩子核验本轮所属 Issue、所有者与本仓库 =codex/GH-编号= 到 =main= 的 Draft PR。取公开仓库的临时独立克隆，检出确切的 PR 提交。评审进程只读挂载此快照，不能看到开发工作区或 GitHub 令牌。
-2. 用 [[https://developers.openai.com/codex/noninteractive/][Codex 非交互执行]]的 =--ephemeral= 、 =--sandbox read-only= 和 =--output-schema= 获得独立结论。评审使用服务的 Codex 登录，没有 =github_api= 工具。钩子复核放行及分支未变后，通过 [[https://docs.github.com/en/rest/pulls/reviews][GitHub Reviews API]] 仅发布绑定该提交的 =COMMENT= 。同一账号不会给自己批准 PR。
+2. 单独启动 [[https://developers.openai.com/codex/app-server/][Codex App Server]]，遮蔽用户配置，创建临时只读线程。确认只读且命令网络关闭后才发送一个带 JSON Schema 的评审回合。评审使用服务的 Codex 登录，没有 =github_api= 工具。钩子复核放行及分支未变后，通过 [[https://docs.github.com/en/rest/pulls/reviews][GitHub Reviews API]] 仅发布绑定该提交的 =COMMENT= 。同一账号不会给自己批准 PR。
 3. 以放行事件 ID、基线和 PR 头提交定位评审，重试复用已有记录。=rework= 需要开发 Agent 先复现问题。原范围内最多两次修复，每次一个快进提交，并重新走独立评审。=pass= 且同一提交 CI 成功后交给 =review= 。缺少评审或 CI 证据交给 =blocked= ，分歧、越界或修复超限交给 =decision= 。
 4. 仅本轮交接前允许自动返工。交接后或撤销后需所有者重新放行。钩子限制每轮最多三次独立评审，修复次数和交接由工作流约束。保持 Issue 开放及 PR 为草稿，禁止自动批准、合并或部署。
 
 完整交付时，Draft PR 正文独占一行写 =Closes #编号= ，编号只取当前 Issue 的数字编号。交接到 =review= 前回读正文，复用旧 PR 时缺少该行则补齐。部分交付只作普通引用，关联冲突交所有者决定。[[https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/linking-a-pull-request-to-an-issue][GitHub 在 PR 合入默认分支]] =main= 后关闭关联工单。Symphony 不主动关单或合并。
 
 排查时先对照 PR 的评审记录、Workpad 与最新提交。未出现独立结论时检查服务日志中的 =Review unavailable= ，核实认证、克隆和评审超时情况。不要用旧提交的评审代替本次结论。
+
+* 模型与用量
+
+[[file:../packages/symphony.nix][启动配置]]指定开发使用 =gpt-6.2-sol= 、评审使用 =gpt-6.3-astra= ，推理强度均为 =medium= 。[[file:../scripts/symphony_usage.py][用量记录]]以 App Server 的 =thread/start= 返回值为准，收到模型重定向事件时保留初始模型并更新有效模型。评审记录还包含被审提交。仅在服务本机保存统计，不写入 GitHub。
+
+每个线程一个 0600 权限的 JSON 文件。每次 Token 通知以累计值原子替换，不能把同一线程的多次通知相加。缓存命中是输入的子集，推理是输出的子集。=totalTokens= 为原始总量，不代表计费额。=tokens=null= 表示未收到用量，=started= 表示尚未观察到结束，异常中断时可能只有部分数据。重定向后的累计量覆盖整个线程，不能精确分摊到各模型。
+
+按工单核对本机记录，替换示例编号。临时评审不保留会话，统计不含提示词、工具输出和评审正文。
+
+#+begin_src sh
+usage="$HOME/.local/state/nixos-desktop-clean-symphony/usage"
+jq -s --arg issue GH-20 'map(select(.issue == $issue)) | sort_by(.updated)' "$usage"/*.json
+#+end_src
 
 * 隔离与本地验收
 

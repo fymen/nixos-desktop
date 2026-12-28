@@ -107,7 +107,7 @@ def inspect_head(pr, release):
             subprocess.run(["git", *args], cwd=tmp, env=env, timeout=45, check=True,
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         env.update(HOME=os.environ["HOME"], CODEX_HOME=os.environ["CODEX_HOME"],
-                   REVIEW_TREE=str(tree))
+                   REVIEW_TREE=str(tree), REVIEW_HEAD=head)
         result = subprocess.run([os.environ["SYMPHONY_REVIEWER"]], env=env, input=prompt,
                                 stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                                 timeout=300, check=True, text=True)
