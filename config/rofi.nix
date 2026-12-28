@@ -23,31 +23,10 @@ in
       };
       theme =
         let
-          c = config.lib.theme.colors or null;
           inherit (config.lib.formats.rasi) mkLiteral;
         in
           {
-            "*" = if c != null then {
-              bg = mkLiteral "#${c.panel}";
-              bg-alt = mkLiteral "#${c.highlight}";
-              foreground = mkLiteral "#${c.onAccent}";
-              selected = mkLiteral "#${c.selected}";
-              active = mkLiteral "#${c.success}";
-              text-selected = mkLiteral "#${c.onSelected}";
-              text-color = mkLiteral "#${c.text}";
-              border-color = mkLiteral "#${c.outline}";
-              urgent = mkLiteral "#${c.destructive}";
-            } else {
-              bg = mkLiteral "#${config.lib.stylix.colors.base00}";
-              bg-alt = mkLiteral "#${config.lib.stylix.colors.base09}";
-              foreground = mkLiteral "#${config.lib.stylix.colors.base01}";
-              selected = mkLiteral "#${config.lib.stylix.colors.base08}";
-              active = mkLiteral "#${config.lib.stylix.colors.base0B}";
-              text-selected = mkLiteral "#${config.lib.stylix.colors.base00}";
-              text-color = mkLiteral "#${config.lib.stylix.colors.base05}";
-              border-color = mkLiteral "#${config.lib.stylix.colors.base0F}";
-              urgent = mkLiteral "#${config.lib.stylix.colors.base0E}";
-            };
+            "@import" = "${config.xdg.configHome}/desktop-theme/current/rofi.rasi";
             "window" = {
               width = mkLiteral "50%";
               transparency = "real";
@@ -133,7 +112,7 @@ in
               width = mkLiteral "5%";
               padding = mkLiteral "12px";
               border-radius = mkLiteral "12px";
-              background-color = mkLiteral (if c != null then "#${c.surface}" else "@text-selected");
+              background-color = mkLiteral "@surface";
               text-color = mkLiteral "@text-color";
               cursor = mkLiteral "pointer";
             };
@@ -173,11 +152,11 @@ in
               text-color = mkLiteral "@text-selected";
             };
             "element selected.urgent" = {
-              background-color = mkLiteral (if c != null then "@selected" else "@urgent");
+              background-color = mkLiteral "@selected";
               text-color = mkLiteral "@text-selected";
             };
             "element selected.active" = {
-              background-color = mkLiteral (if c != null then "@selected" else "@urgent");
+              background-color = mkLiteral "@selected";
               text-color = mkLiteral "@text-selected";
             };
             "element alternate.normal" = {

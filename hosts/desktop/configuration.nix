@@ -198,7 +198,6 @@ in
     image = let file = "${site.wallpapers}/${wallpaper}"; in
       if site.example or false then file else builtins.path { path = file; };
 
-    polarity = "dark";
     opacity.terminal = 1.0;
     cursor.package = pkgs.bibata-cursors;
     cursor.name = "Bibata-Modern-Ice";

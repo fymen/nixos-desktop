@@ -39,3 +39,9 @@ done
 #+end_src
 
 行为约束放在 [[file:../checks/hosts.nix][主机断言]]，涉及多步判断的脚本使用隔离的行为测试。需要改变既有约束时，先核对用户意图与影响，再同步修改实现、测试和相关说明。验证方法见 [[file:../README.org::#verification][README]]。
+
+* desktop 主题切换
+
+[[file:../config/themes/default.nix][主题模块]]为现有 Catppuccin 应用生成 Macchiato 和 Latte 两套配置，两者均使用 Mauve。首次激活默认选择 Macchiato。Waybar 的 =◐= 按钮调用[[file:../scripts/desktop-theme.sh][切换脚本]]，更新 =~/.config/desktop-theme/current= 相对链接。后续激活保留选择。Stylix 的系统级配色仍由主机配置决定。
+
+验收时连续点击两次，确认 Waybar、Hyprland 边框、SwayNC、Kitty 和默认 tmux 会话能切到亮色并切回。每次切换后重新打开 Rofi、wlogout 和锁屏，检查选中项及头像边框。Firefox、Emacs 和 GTK 应用可能需要重启才能读取新样式。重新登录后检查选择是否保留。

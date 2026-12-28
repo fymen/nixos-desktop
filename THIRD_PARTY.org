@@ -5,7 +5,7 @@
 
 项目自有代码和文档采用 [[file:LICENSE][MIT 许可证]]，署名 fymen。以下第三方内容保留原作者的版权和许可声明。
 
-[[file:config/themes/macchiato.nix][Macchiato 色值]]来自 [[https://catppuccin.com/palette/][Catppuccin 调色板]]，版权属于 Catppuccin（2021）。[[file:config/themes/base16.nix][Base16 映射]]按桌面主题需要适配。随仓库保留[[file:LICENSES/Catppuccin.txt][上游 MIT 全文]]，可对照[[https://github.com/catppuccin/palette/blob/main/LICENSE][原始许可]]。再分发这些色值时一并保留其声明。
+[[file:config/themes/macchiato.nix][Macchiato 色值]]和[[file:config/themes/latte.nix][Latte 色值]]来自 [[https://catppuccin.com/palette/][Catppuccin 调色板]]，版权属于 Catppuccin（2021）。[[file:config/themes/base16.nix][Base16 映射]]按桌面主题需要适配。随仓库保留[[file:LICENSES/Catppuccin.txt][上游 MIT 全文]]，可对照[[https://github.com/catppuccin/palette/blob/main/LICENSE][原始许可]]。再分发这些色值时一并保留其声明。
 
 * 由包管理器提供的内容
 
