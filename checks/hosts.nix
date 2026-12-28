@@ -41,7 +41,13 @@ let
     else
       # Force NixOS and Home Manager evaluation without building the system closure.
       builtins.seq c.system.build.toplevel.drvPath
-        (pkgs.writeText "${name}-checks" (lib.concatLines (builtins.attrNames tests)));
+        (pkgs.writeTextFile {
+          name = "${name}-checks";
+          text = lib.concatLines (builtins.attrNames tests);
+          checkPhase = lib.optionalString (name == "desktop") ''
+            bash ${./honk-route.sh} ${../scripts/honk-route.sh}
+          '';
+        });
 in
 {
   desktop = checkHost "desktop" "25.05" ({ c, home, starts, ... }: {
@@ -53,6 +59,11 @@ in
     exit-node = elem "--advertise-exit-node" c.services.tailscale.extraSetFlags
       && elem "--accept-dns=false" c.services.tailscale.extraSetFlags
       && !home.modules.desktop.hyprland.suspendOnIdle && starts "honk-core";
+    honk-retry = let honk = c.systemd.services.honk-core; in
+      honk.serviceConfig.Restart == "on-failure"
+      && honk.serviceConfig.RestartSec == "5s"
+      && honk.serviceConfig.TimeoutStartSec == "60s"
+      && honk.unitConfig.StartLimitIntervalSec == 0;
     laptop-ssh = let peer = home.programs.ssh.settings."laptop mylaptop".data; in
       home.programs.ssh.enable && peer.hostname == "laptop" && peer.user == username
       && peer.strictHostKeyChecking == "yes" && !peer.updateHostKeys

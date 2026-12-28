@@ -1,6 +1,7 @@
 { pkgs, site, ... }:
 let
   honk = import ../../packages/honk-core.nix { inherit pkgs; };
+  checkRoute = pkgs.writeShellScript "honk-route" (builtins.readFile ../../scripts/honk-route.sh);
   rules = pkgs.writeShellScriptBin "honk-rules" ''
     export PYTHONPATH=${pkgs.runCommand "honk-rule-tools" {} ''
       mkdir -p "$out"
@@ -26,17 +27,19 @@ in
   systemd.services.honk-core = {
     description = "Honk transparent proxy for desktop and Tailscale exit traffic";
     wantedBy = [ "multi-user.target" ];
-    wants = [ "network-online.target" "sys-subsystem-net-devices-${site.desktop.wired}.device" ];
     # Honk retries binding tailscale0 if it appears late or is recreated.
     # Keep local proxying available even if tailscaled fails to start.
-    after = [
-      "network-online.target"
-      "sys-subsystem-net-devices-${site.desktop.wired}.device"
-      "tailscaled.service"
-    ];
+    after = [ "tailscaled.service" ];
+    # Keep retrying after prolonged route loss, even with a tighter manager limit.
+    unitConfig.StartLimitIntervalSec = 0;
     path = [ pkgs.iproute2 pkgs.nftables pkgs.util-linux pkgs.kmod pkgs.procps ];
     # The listener stays in the entry file, including on older generations.
     preStart = ''
+      # Fail this attempt promptly and let RestartSec schedule the next probe.
+      ${checkRoute} ${pkgs.lib.escapeShellArg site.desktop.wired} || {
+        echo "Waiting for the wired IPv4 default route" >&2
+        exit 1
+      }
       ${pkgs.python3}/bin/python3 -I ${../../scripts/honk_dns.py} /var/lib/honk/config.dae
     '';
     serviceConfig = {
