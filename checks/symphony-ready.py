@@ -5,9 +5,10 @@ from pathlib import Path
 from unittest import TestCase, main
 
 gate = Path(__file__).resolve().parents[1] / "scripts/symphony_ready.py"
-authorized = runpy.run_path(str(gate))["authorized"]
+module = runpy.run_path(str(gate))
+authorized, review = module["authorized"], module["review"]
 
-ISSUE = dict(number=5, state="open", labels=[{"name": "ready"}],
+ISSUE = dict(number=5, title="task", state="open", labels=[{"name": "ready"}],
              repository_url="https://api.github.com/repos/fymen/nixos-desktop")
 OWNER = dict(login="fymen", id=15723862, type="User")
 READY = dict(id=1, created_at="2026-01-01T00:00:00Z", event="labeled",
@@ -57,6 +58,73 @@ class ReadyTest(TestCase):
 
         with self.assertRaises(TimeoutError):
             authorized(5, fail_second_page)
+
+
+class ReviewTest(TestCase):
+    def setUp(self):
+        repo = {"id": 1514574864}
+        self.pr = dict(number=10, state="open", draft=True, user=OWNER,
+                       head=dict(sha="a" * 40, ref="codex/GH-5", repo=repo),
+                       base=dict(sha="b" * 40, ref="main", repo=repo))
+        self.release = (1, "task", None)
+        self.events = [READY]
+        self.posts = []
+
+    def request(self, path, payload=None):
+        if payload:
+            self.assertEqual(path, "/pulls/10/reviews")
+            self.assertEqual(payload["event"], "COMMENT")
+            self.assertEqual(payload["commit_id"], self.pr["head"]["sha"])
+            self.posts.append(dict(payload, user=OWNER, state="COMMENTED"))
+        elif path.startswith("/pulls?state=open"):
+            return [self.pr]
+        elif path == "/pulls/10/reviews?per_page=100&page=1":
+            return self.posts
+        elif path == "/issues/5":
+            return ISSUE
+        elif path == "/issues/5/events?per_page=100&page=1":
+            return self.events
+        else:
+            self.fail(path)
+
+    def check(self, inspect):
+        review(5, self.release, self.request, inspect)
+
+    def test_review_fix_review_and_limit(self):
+        def fix(*args):
+            return dict(verdict="rework", summary="missing test")
+
+        self.check(fix)
+        self.check(self.fail)
+        self.assertIn("symphony-review 1 " + "b" * 40 + " " + "a" * 40, self.posts[0]["body"])
+        for char in "cd":
+            self.pr["head"]["sha"] = char * 40
+            self.check(fix)
+        self.pr["head"]["sha"] = "e" * 40
+        self.check(self.fail)
+        self.assertEqual(len(self.posts), 3)
+
+    def test_head_changed_or_release_withdrawn(self):
+        def changed(*args):
+            self.pr["head"]["sha"] = "c" * 40
+            return dict(verdict="pass", summary="ok")
+
+        with self.assertRaises(SystemExit):
+            self.check(changed)
+        self.events.append(dict(READY, event="unlabeled", id=2))
+        with self.assertRaises(SystemExit):
+            self.check(changed)
+        self.assertEqual(self.posts, [])
+
+    def test_no_pr_fork_unsafe_or_invalid_verdict(self):
+        review(5, self.release, lambda path: [], self.fail)
+        for verdict, summary in [("approve", "ok"), ("pass", "@mention"), ("pass", "")]:
+            with self.assertRaises(ValueError):
+                self.check(lambda *args: dict(verdict=verdict, summary=summary))
+        self.pr["head"]["repo"] = {"id": 42}
+        with self.assertRaises(ValueError):
+            self.check(self.fail)
+        self.assertFalse(self.posts)
 
 
 if __name__ == "__main__":
