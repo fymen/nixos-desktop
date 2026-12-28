@@ -60,9 +60,14 @@ let
     exec ${sandbox} ${codex}/bin/codex app-server
   '';
 
+  readyCheck = writeShellScript "symphony-ready" ''
+    exec ${python3}/bin/python3 -I ${../scripts/symphony_ready.py}
+  '';
+
   start = writeShellScript "start-symphony" ''
     set -eu
     export CODEX_HOME="$HOME/.codex" SYMPHONY_PATH="$PATH" SYMPHONY_WORKER=${worker}
+    export SYMPHONY_READY_CHECK=${readyCheck}
     export SSL_CERT_FILE=${cacert}/etc/ssl/certs/ca-bundle.crt
     export GIT_TERMINAL_PROMPT=0 GIT_CONFIG_NOSYSTEM=1
     codex login status || exit 78
@@ -75,7 +80,7 @@ let
   '';
 in
 runCommand "openai-symphony-${version}" {
-  passthru = { inherit sandbox worker; };
+  passthru = { inherit sandbox worker readyCheck; };
   meta.mainProgram = "symphony";
 } ''
   install -Dm755 ${binary} "$out/bin/symphony"
