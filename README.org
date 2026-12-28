@@ -26,6 +26,31 @@
 
 仅在可信代码上使用私参。用 =git+file= 读取已提交的版本，避免将工作区和 Git 元数据作为目录输入。Nix 会把该提交的文件树复制到本机 store，普通用户能读取参数、图片和密文。私钥、明文令牌和解密结果必须留在输入之外。CI 和 Symphony 工作区只使用示例，私有地址和提交号不写入本仓库或 =flake.lock= 。
 
+* 日常操作
+
+两台主机的系统配置都提供 =just= 。首次使用时，若当前系统还没有它，可在仓库根目录运行 =nix shell nixpkgs#just= 临时进入带有该命令的环境。也可直接用下方的原生命令。
+
+在仓库根目录或子目录运行 =just= 只列出命令和说明。配方从仓库根目录执行。除 =just check= 外，下表命令都要求在可信本机准备好私参 Git 仓库，只使用其当前提交，解析失败会在提权前退出。
+
+| 命令 | 用途 |
+|------+------|
+| =just check= | 用公开示例离线检查 |
+| =just check-local= | 用真实私参离线检查两台主机 |
+| =just build= | 仅构建当前主机，不提权、不激活 |
+| =just test= | 临时激活，保留下次启动配置 |
+| =just boot= | 仅设置下次启动配置 |
+| =just switch= | 立即激活并设置下次启动配置 |
+
+在仓库根目录运行以下命令等同于 =just switch= 。临时激活或仅设置下次启动时，将 =switch= 换成 =test= 或 =boot= 。仅构建时换成 =build= 并去掉 =--sudo= 。两种检查的原生命令见[[#verification][验证]]。
+
+#+begin_src sh
+repo="$HOME/projects/personal/secrets"
+prefix=$(git -C "$repo" rev-parse --show-prefix) && test -z "$prefix" &&
+  rev=$(git -C "$repo" rev-parse --verify 'HEAD^{commit}') &&
+  nixos-rebuild switch --flake ".#$(uname -n)" --no-write-lock-file \
+    --override-input site "git+file://$repo?rev=$rev" --sudo
+#+end_src
+
 * 验证
 :PROPERTIES:
 :CUSTOM_ID: verification

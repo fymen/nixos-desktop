@@ -10,6 +10,7 @@
     # rtorrent
 
     git
+    just
 
     jq
 
