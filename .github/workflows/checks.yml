@@ -19,4 +19,4 @@ jobs:
       - name: Run public flake checks for both hosts
         run: |
           nix build --no-update-lock-file --no-link -L \
-            .#checks.x86_64-linux.{syntax,laptop-network,symphony-ready,laptop,desktop}
+            .#checks.x86_64-linux.{syntax,laptop-network,symphony-ready,just-check-local,laptop,desktop}
