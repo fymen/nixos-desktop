@@ -1,0 +1,35 @@
+#+TITLE: 2026-12-28 首次维护巡检
+#+OPTIONS: toc:nil
+
+* 结论
+
+基线为 [[https://github.com/fymen/nixos-desktop/commit/49df7e8470fa59a2ad1ac92ca14d84d3aeea4bb4][49df7e8]]。巡检开始时没有开放的 Issue 或 PR。公开示例的四项 flake 检查全部通过。优先补足持续验证的缺口，尤其是桌面依赖更新和 Symphony 授权逻辑。下列发现只列为候选，未修改主机配置或派工。
+
+* 验证缺口
+
+1. [[file:../.github/workflows/checks.yml][public-inputs]] 只构建 =syntax= 、 =laptop-network= 和 =laptop= 。已有的 [[file:../checks/hosts.nix][desktop 断言]]会求值系统和 Home Manager，能覆盖仅桌面使用的 Stylix 等输入。建议给同一作业增加 =desktop= ，保留必需检查名称，用一次 PR 验证耗时和资源开销。公开示例不能替代真实私参验收。
+2. [[file:../checks/default.nix][现有检查]]的 =unittest discover= 只执行 3 项网络测试。[[file:../checks/symphony-ready.py][Symphony 授权与评审测试]]单独执行 7 项全部通过，默认发现未收录它们。建议将这 7 项显式纳入 CI，确认失败能阻断合并。隔离测试仍留在支持用户命名空间的可信环境。
+3. [[file:../Justfile][check-local]] 的示例误判已由 [[https://github.com/fymen/nixos-desktop/pull/10][PR #10]] 修复。临时 Git 仓库和 Nix 替身验证了三条路径。主机导出检查为假或执行失败时均停止，为真时用同一提交继续检查。仓库尚未保留这些回归用例。建议用现有测试框架覆盖，不读取私参或调用真实重建命令。
+
+* 其他发现
+
+- [[file:../scripts/honk_dns.py][DNS 监听器]]保留 CRLF，[[file:../scripts/honk_rules.py][规则快照]]却要求监听行以 LF 紧接结尾。把 [[file:../config/honk/][公开模板]]的占位符替换为 =full:test.invalid= 和 =192.0.2.8= 后，LF 文本可完整往返。相同内容改为 CRLF，重复加入监听器仍幂等，快照报 =Check DNS listener= 。未确认实际使用频率。建议先补双换行用例，再决定是否支持格式保留。
+- [[file:../hosts/desktop/home.nix][桌面入口]]导入了 [[file:../config/desktop-home.nix][桌面模块]]，两处重复设置 direnv、eza、fzf 的 10 个选项及 Emacs、misc 两个开关。当前值一致。后续可保留模块定义和主机专属选项，对照修改前后的求值结果。
+
+* 依赖巡检
+
+用项目锁定的 nixpkgs 临时运行 Renovate 44.247.1。只复制公开的 flake、锁文件、示例和 CI 工作流，不传个人令牌。[[file:../renovate.json][接入配置]]通过严格校验。
+
+- 提取到 9 个 Nix 依赖记录。=site= 是本地路径，固定归档没有可跟踪的修订，二者均未列为逐项更新对象。该版本按同名节点读取 =nixpkgs= 和 =home-manager= ，但根输入实际指向 =nixpkgs_4= 和 =home-manager_3= 。前者的直接输入为 =nixos-26.11= ，同名间接节点为 =nixos-unstable= 。因此选择 Nix 原生整锁维护。试跑只计划了一个 =renovate/lock-file-maintenance= 分支，没有写锁文件。
+- 检出固定完整提交的 =actions/checkout= 和 =cachix/install-nix-action= 。=ubuntu-latest= 是运行器的浮动别名。无令牌试跑跳过了 Actions 的版本查询，不能据此断定依赖已经最新。
+
+* 复核基线
+
+#+begin_src sh
+nix flake check --offline --no-update-lock-file -L
+python3 -B -m unittest discover -s checks -v
+python3 -IB checks/symphony-ready.py -v
+bash checks/laptop-media.sh
+#+end_src
+
+均使用公开输入或测试替身。未调用运行中的 Doona，未使用私参，未构建、激活或部署主机系统。接入与后续巡检方法见[[file:agent-maintenance.org][维护方案]]。

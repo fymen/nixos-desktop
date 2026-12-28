@@ -21,7 +21,7 @@
 | 验证 | [[file:../README.org::#verification][Nix Flake Checks]] | 主机断言、语法和行为测试 |
 | 变更评审 | GitHub Draft PR、检查和 Git | 变更范围、证据、未验证项及回滚方法 |
 | 周期任务 | [[https://docs.github.com/en/actions/tutorials/manage-your-work/schedule-issue-creation][GitHub Actions 定时创建 Issue]] | 后续按需配置频率、去重和范围 |
-| 更新依赖 | [[https://github.com/DeterminateSystems/update-flake-lock][update-flake-lock]] 等现成工具 | 先验证公开输入范围和锁文件差异，保护私有输入 |
+| 更新依赖 | [[https://github.com/apps/renovate][Mend Renovate]]、Nix 原生锁文件维护 | [[file:../renovate.json][每周检查]]公开依赖，审核锁文件和 Actions 提交差异 |
 | 评估工作方式 | [[https://developers.openai.com/blog/eval-skills][Codex 评估方法]]、历史任务 | 脱敏案例、预期行为和比较结果 |
 
 保留单一任务来源。没有具体缺口时不另建调度器、任务数据库、记忆服务、常驻管理 Agent 或管理面板。Symphony 属于上游工程预览，升级前复测派工和停止行为。
@@ -51,6 +51,20 @@
 ** 第三阶段：主动改进仓库
 
 按任务量试行每周更新检查和每月维护巡检。已有同类未结任务时跳过。优先替换可由上游覆盖的本地实现。用可复现故障、维护成本或验证覆盖变化说明收益。允许没有改动。
+
+*** 依赖更新
+
+在 GitHub 仅为本仓库启用 Mend Renovate。沿用内置 Dependency Dashboard 和[[https://docs.renovatebot.com/presets-schedule/#scheduleweekly][每周窗口]]，按上海时间周一凌晨 0 点至 4 点允许新建常规更新分支。窗口不保证准点执行。常规更新最多并行两个 Draft PR，人工审核合并。看板和依赖 PR 不加 =ready= ，也不让 Symphony 在同一锁文件上重复开单。
+
+- [[https://docs.renovatebot.com/modules/manager/nix/][Nix 管理器]]仍处于测试阶段。停用按依赖名逐项升级，保留整份 =flake.lock= 的原生维护。检查根输入时跟随 =nodes.root.inputs= 的映射，核实分支、固定版本和本地示例路径。拒绝混入私参、意外改写 =flake.nix= 或切换发行分支的变更。
+- [[https://docs.renovatebot.com/modules/manager/github-actions/][GitHub Actions 管理器]]维护动作的完整提交哈希及版本注释。审核新版本来源、权限变化和 CI 结果。仓库内固定下载的二进制、源码归档和发行标签仍需单独评估。
+- 合并前按 [[file:../README.org::#verification][验证约定]]检查公开输入。只有确认变更可信后，才在本机用私参复核。合并不会切换系统或更新本机 Symphony。需要暂停时在仓库配置中设置顶层 =enabled= 为 =false= 。
+
+在具备 Renovate CLI 的临时环境运行 =renovate-config-validator --strict --no-global renovate.json= 。用 =renovate --platform=local --dry-run=extract= 检查发现的文件，改用 =--dry-run=lookup= 检查更新计划。不要传入个人或 Symphony 令牌。无令牌时可能跳过 GitHub 版本查询，应在托管看板复核。
+
+*** 人工触发的巡检
+
+先按基线提交核对开放的 Issue 和 PR，再检查公开输入、测试覆盖、上游替代方案和重复配置。只对可复现的问题记录触发条件、影响、最小改动及验收方式。候选 Issue 不带 =ready= ，由所有者选择是否放行。[[file:inspection-2026-12-28.org][首次巡检]]不启用额外的定时任务。
 
 ** 第四阶段：评估管理方式
 
