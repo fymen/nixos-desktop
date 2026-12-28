@@ -1,0 +1,4 @@
+interface:
+  display_name: "nixos-desktop 项目交接"
+  short_description: "核对本仓库的交接证据、待办、Symphony 派工与质量基线"
+  default_prompt: "请用 $nixos-desktop-handoff 只读核对当前项目进度，区分已验证结果与未完成计划。"
