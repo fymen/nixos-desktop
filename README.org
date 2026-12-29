@@ -86,7 +86,7 @@ nix build --offline --no-update-lock-file --no-link -L .#checks.x86_64-linux.lap
 
 | 检查名 | 覆盖范围 |
 |--------+----------|
-| =desktop= | 公共断言、Hyprland 会话、显卡电源管理、家庭出口、Honk 启动前的有线路由检查、到 laptop 的 SSH 配置 |
+| =desktop= | 公共断言、Hyprland 会话、显卡电源管理、家庭出口、Honk 启动前的有线路由检查、[[file:docs/architecture.org::*desktop 的 Honk 规则快照][Doona 快照脱敏和回填]]、到 laptop 的 SSH 配置 |
 | =laptop= | 公共断言、Plasma 会话、双启动、公钥登录、缓存信任、出口故障切换和媒体访问范围 |
 | =syntax= | 解析仓库中的 Nix 和 Bash 文件，编译检查 Python 源码 |
 | =laptop-network= | 用模拟的时间、Tailscale、NetworkManager 和 iptables 测试两个真实脚本 |

@@ -24,8 +24,34 @@ INCLUDE = re.compile(
     r"(?m)^include \{\n    (nix-rules-[a-f0-9]{16})/dns\.dae\n    \1/routing\.dae\n\}\n"
 )
 MODE = re.compile(r"(?m)^[ \t]*l4proto\(tcp, udp\) -> [\w.-]+ # doona: outbound mode[ \t]*\n")
+BLANK_INDENT = re.compile(r"(?m)^[ \t]+$")
 AUTO = re.compile(r"(?m)^[ \t]*# \[Auto:NodeDomains\][^\n]*\n[ \t]*(qname|domain)\((full:[\w.-]+(?:, *full:[\w.-]+)*)\) -> ")
 RELAY = re.compile(r"(?m)^[ \t]*pname\(yamabiko\)\s*&&\s*l4proto\(udp\)\s*&&\s*dip\(([\da-fA-F.:, ]+)\)\s*&&\s*dport\(")
+# Capture just the private arguments. All other policy text remains reviewable.
+PRIVATE = {
+    "dns": {
+        "@tailnetSuffix@": re.compile(r"qname\(suffix: ([\w.-]+\.ts\.net)\) -> tailscale\b"),
+    },
+    "routing": {
+        "@relayIPs@": RELAY,
+        "@localIPv6@": re.compile(r"dip\(([\da-fA-F:', ]+)\) && !dport\(53\) -> direct\(must\)"),
+        "@sshIPs@": re.compile(r"pname\(ssh\) && dip\(([\da-fA-F.:', ]+)\) -> direct\(must\)"),
+        "@hkSuffixes@": re.compile(r"domain\(suffix: gate\.com, (suffix: [\w.-]+(?:, suffix: [\w.-]+)*)\) -> hk\b"),
+        "@proxySuffix@": re.compile(r"domain\(suffix: ([\w.-]+)\) -> proxy\b"),
+    },
+}
+PUBLIC_UPSTREAMS = (
+    "udp://100.100.100.100:53",
+    "https://223.6.6.6:443/dns-query?tls_server_name=dns.alidns.com",
+    "https://1.12.12.12:443/dns-query?tls_server_name=doh.pub",
+    "https://1.1.1.1:443/dns-query",
+    "https://dns.alidns.com:443/dns-query",
+    "https://doh.pub:443/dns-query",
+)
+PUBLIC_DOMAINS = {
+    "local", "lan", "home.arpa", "ts.net", "in-addr.arpa", "ip6.arpa",
+    "ssrdog.com", "gate.com", "dmit.io", "dns.alidns.com", "doh.pub",
+}
 
 
 def require(ok, message):
@@ -94,11 +120,28 @@ def safe(blocks):
                 "Expected a single rule section")
         require(block.count("@nodeDomains@") == 1 and "# doona:" not in block,
                 "Missing node placeholder or temporary mode present")
-        stripped = re.sub(r"https://[\w.-]+(?::\d+)?/dns-query(?=['\"])", "", block)
-        stripped = stripped.replace("&&", "").replace("@nodeDomains@", "").replace("@relayIPs@", "")
+        stripped = block
+        if name == "dns":
+            for uri in PUBLIC_UPSTREAMS:
+                for quote in ("'", '"'):
+                    stripped = stripped.replace(quote + uri + quote, "")
+        stripped = stripped.replace("&&", "").replace("@nodeDomains@", "")
+        for marker in PRIVATE[name]:
+            require(block.count(marker) <= 1, "Repeated private placeholder")
+            stripped = stripped.replace(marker, "")
+        # Cover bare names, full/suffix matchers and accidental copies in comments.
+        domains = re.findall(r"(?i)(?:[\w-]+\.)+[a-z][\w-]*", stripped)
+        suffixes = re.findall(r"(?i)\bsuffix\s*:\s*([^,\s)]+)", stripped)
+        require(set(domains + suffixes) <= PUBLIC_DOMAINS, "Unrecognized domain")
+        # Reject unrecognized address rules, including changed formatting and
+        # values copied into comments. Only these shared policy ranges are public.
+        for address in ("100.64.0.0/10", "fd7a:115c:a1e0::/48", "224.0.0.0/3",
+                        "ff00::/8", "fe80::/10", "fc00::/7", "1.1.1.1"):
+            stripped = re.sub(r"(?<![\w.:])" + re.escape(address) + r"(?![\w.:/])", "", stripped)
+        require(not re.search(r"(?i)\.ts\.net\b|(?:\d+\.){3}\d+|::|(?:[a-f0-9]{1,4}:){3}", stripped),
+                "Unexpected address or private tailnet name")
         require(not re.search(r"(?i)://|@|[?&]|\b(?:token|secret|password|uuid|subscription|node|include|group|bind)\s*[:={]|[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}|[a-f0-9]{32,}", stripped),
                 "Unrecognized URL, sensitive data or non-policy setting")
-    require(blocks[1].count("@relayIPs@") <= 1, "Repeated relay placeholder")
 
 
 def snapshot(text):
@@ -109,33 +152,47 @@ def snapshot(text):
     require(modes <= 1, "Multiple overrides")
     blocks = []
     values = []
-    for block, kind in [(dns, "qname"), (route, "domain")]:
+    private = {}
+    for name, block, kind in [("dns", dns, "qname"), ("routing", route, "domain")]:
+        require("@" not in block, "Unexpected placeholder in live policy")
         matches = list(AUTO.finditer(block))
         require(len(matches) == 1 and matches[0][1] == kind and block.count("[Auto:NodeDomains]") == 1,
                 "Expected one marked node exception per section")
         m = matches[0]
         values.append(m[2])
-        blocks.append(block[:m.start(2)] + "@nodeDomains@" + block[m.end(2):])
-    relay = RELAY.search(blocks[1])
-    require(blocks[1].count("pname(yamabiko)") == int(bool(relay)), "Unexpected relay rule")
-    if relay:
-        blocks[1] = blocks[1][:relay.start(1)] + "@relayIPs@" + blocks[1][relay.end(1):]
+        block = block[:m.start(2)] + "@nodeDomains@" + block[m.end(2):]
+        for marker, pattern in PRIVATE[name].items():
+            matches = list(pattern.finditer(block))
+            require(len(matches) <= 1, "Ambiguous private rule")
+            if matches:
+                match, = matches
+                private[marker] = match[1]
+                block = block[:match.start(1)] + marker + block[match.end(1):]
+        blocks.append(BLANK_INDENT.sub("", block))
+    require(blocks[1].count("pname(yamabiko)") == int("@relayIPs@" in private), "Unexpected relay rule")
     safe(blocks)
-    if relay:
-        for ip in relay[1].split(","):
-            require(all(ip.strip() not in b for b in blocks), "Relay address repeated in policy")
+    for value in private.values():
+        for item in value.split(","):
+            literal = item.strip().removeprefix("suffix: ").strip("'")
+            require(literal and all(literal.lower() not in b.lower() for b in blocks),
+                    "Private value repeated in policy")
     for value in values:
         for domain in re.findall(r"full:([\w.-]+)", value):
             require(all(domain.lower() not in b.lower() for b in blocks), "Private node repeated in policy")
-    return blocks, values, relay[1] if relay else None, modes
+    return blocks, values, private, modes
 
 
 def render(text, blocks):
     safe(blocks)
-    _, values, relay, _ = snapshot(text)
-    require(bool(relay) == ("@relayIPs@" in blocks[1]), "Relay exceptions differ")
-    rendered = [b.replace("@nodeDomains@", v).replace("@relayIPs@", relay or "")
-                for b, v in zip(blocks, values, strict=True)]
+    _, values, private, _ = snapshot(text)
+    rendered = []
+    for name, block, value in zip(("dns", "routing"), blocks, values, strict=True):
+        block = block.replace("@nodeDomains@", value)
+        for marker in PRIVATE[name]:
+            require((marker in private) == (marker in block), "Private exceptions differ")
+            if marker in private:
+                block = block.replace(marker, private[marker])
+        rendered.append(block)
     rendered[0] = with_listener(rendered[0])
     result = merge(text, rendered)
     require(snapshot(result)[0] == blocks, "Snapshot does not round-trip")
@@ -269,6 +326,9 @@ def run_locked(command, directory):
     if command == "export":
         validate(text)
         exceptions(current[1], ordered=True)
+        original = [BLANK_INDENT.sub("", b) for b in parts(text)]
+        original[1] = MODE.sub("", original[1])
+        require(parts(render(text, current)) == original, "Export changed live rule content")
         export(paths, current)
         print("Exported DNS and routing snapshots")
         return 0

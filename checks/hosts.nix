@@ -1,4 +1,4 @@
-{ pkgs, nixosConfigurations, username, cache }:
+{ pkgs, nixosConfigurations, username, cache, source }:
 
 let
   inherit (pkgs) lib;
@@ -46,6 +46,7 @@ let
           text = lib.concatLines (builtins.attrNames tests);
           checkPhase = lib.optionalString (name == "desktop") ''
             bash ${./honk-route.sh} ${../scripts/honk-route.sh}
+            ${pkgs.python3}/bin/python3 -IB ${source}/checks/honk-rules.py -v
           '';
         });
 in

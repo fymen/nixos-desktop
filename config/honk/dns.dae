@@ -1,11 +1,14 @@
 dns {
     upstream {
         cf: 'https://1.1.1.1:443/dns-query' -> proxy
-        tencent: 'https://doh.pub:443/dns-query' -> direct
-        ali: 'https://dns.alidns.com:443/dns-query' -> direct
+        tailscale: 'udp://100.100.100.100:53' -> direct
+        tencent: 'https://1.12.12.12:443/dns-query?tls_server_name=doh.pub' -> direct
+        ali: 'https://223.6.6.6:443/dns-query?tls_server_name=dns.alidns.com' -> direct
+
     }
     routing {
         request {
+            qname(suffix: @tailnetSuffix@) -> tailscale
             qname(suffix: ssrdog.com) -> cf
             # [Auto:NodeDomains] 代理节点入口域名走直连 DNS 解析（防死锁）
             qname(@nodeDomains@) -> ali

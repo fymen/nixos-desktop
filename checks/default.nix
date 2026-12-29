@@ -8,7 +8,7 @@ let
       (file: file.hasExt "nix" || file.hasExt "sh" || file.hasExt "py") ../.;
   };
 in
-import ./hosts.nix { inherit pkgs nixosConfigurations username cache; } // {
+import ./hosts.nix { inherit pkgs nixosConfigurations username cache source; } // {
   syntax = pkgs.runCommand "source-syntax" {
     nativeBuildInputs = [ pkgs.python3 ];
   } ''
