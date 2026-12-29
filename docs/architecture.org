@@ -40,6 +40,20 @@ done
 
 行为约束放在 [[file:../checks/hosts.nix][主机断言]]，涉及多步判断的脚本使用隔离的行为测试。需要改变既有约束时，先核对用户意图与影响，再同步修改实现、测试和相关说明。验证方法见 [[file:../README.org::#verification][README]]。
 
+* desktop 的 Honk 规则快照
+
+Doona 管理运行配置。[[file:../config/honk/dns.dae][DNS]] 和 [[file:../config/honk/routing.dae][流量分流]] 快照仅记录这两段规则。节点、订阅、凭证和出口组留在 Doona。当前 =ai= 组固定使用原主节点，=proxy= 的备用出口为 =racknerd= 。在其他环境复用快照前应核对组定义。
+
+在 desktop 仓库根目录运行下列命令。=export= 会替换工作区的两份快照，先确认没有需要保留的本地修改。命令只读取运行配置并调用 Honk 的校验接口，不会重载服务。
+
+#+begin_src sh
+python3 -B scripts/honk_rules.py export
+python3 -B scripts/honk_rules.py diff
+python3 -B scripts/honk_rules.py check
+#+end_src
+
+节点域名、尾网后缀、转发地址、本机 IPv6、SSH 管理地址及自定义分流后缀都从本机现有规则回填。核对差异时这些值的变化不可见。缺少对应规则或出现未识别的地址时，先检查 Doona 和[[file:../scripts/honk_rules.py][脱敏规则]]，不要把完整配置写入仓库。切换系统不会自动恢复快照。
+
 * desktop 主题切换
 
 [[file:../config/themes/default.nix][主题模块]]为现有 Catppuccin 应用生成 Macchiato 和 Latte 两套配置，两者均使用 Mauve。首次激活默认选择 Macchiato。Waybar 的 =◐= 按钮调用[[file:../scripts/desktop-theme.sh][切换脚本]]，更新 =~/.config/desktop-theme/current= 相对链接。后续激活保留选择。Stylix 的系统级配色仍由主机配置决定。
