@@ -288,11 +288,12 @@ in
   # Enable touchpad support (enabled default in most desktopManager).
   # services.xserver.libinput.enable = true;
 
-  # Dedicated D-3588 station. Match the USB route across Loader and MaskROM,
-  # never the transient bus/device number. Enumeration only grants access.
+  # D-3588: grant node access only. The station pins ID_PATH for each job
+  # and checks it again after every USB mode change.
   users.groups.ai-box-flash = { };
   services.udev.extraRules = ''
-    SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="2207", ATTR{idProduct}=="350b", ENV{ID_PATH}=="pci-0000:00:14.0-usb-0:10.1", ENV{ID_USB_INTERFACES}==":ff0605:", ENV{AI_BOX_FLASH}="d3588", GROUP:="ai-box-flash", MODE:="0660"
+    ACTION=="add|change", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="2207", ATTR{idProduct}=="350b", ENV{ID_PATH}=="?*", ENV{ID_USB_INTERFACES}==":ff0605:", ENV{AI_BOX_FLASH}="d3588", ENV{AI_BOX_POLICY}="job-v1", GROUP:="ai-box-flash", MODE:="0660"
+    ACTION=="add|change", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="2207", ATTR{idProduct}=="0006", ENV{ID_PATH}=="?*", ENV{ID_USB_INTERFACES}=="*:ff4201:*", ENV{ID_USB_INTERFACES}!="*:ff0605:*", ENV{ID_USB_INTERFACES}!="*:ff4201:*ff4201:*", ENV{AI_BOX_ADB}="d3588", ENV{AI_BOX_POLICY}="job-v1", GROUP:="ai-box-flash", MODE:="0660"
   '';
 
   # Define a user account. Don't forget to set a password with ‘passwd’.
