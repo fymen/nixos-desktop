@@ -1,4 +1,4 @@
-{ pkgs, nixosConfigurations, username, cache, source }:
+{ pkgs, nixosConfigurations, username, cache, source, site }:
 
 let
   inherit (pkgs) lib;
@@ -65,6 +65,12 @@ in
       && honk.serviceConfig.RestartSec == "5s"
       && honk.serviceConfig.TimeoutStartSec == "60s"
       && honk.unitConfig.StartLimitIntervalSec == 0;
+    ai-box-discovery = let
+      enabled = (site.desktop.aiBoxDiscoverySources or [ ]) != [ ];
+      fw = c.networking.firewall;
+    in (lib.hasInfix "ai-box-discovery-firewall" fw.extraCommands == enabled)
+      && (lib.hasInfix "ai-box-discovery-firewall" fw.extraStopCommands == enabled)
+      && !(elem 39755 fw.allowedUDPPorts);
     laptop-ssh = let peer = home.programs.ssh.settings."laptop mylaptop".data; in
       home.programs.ssh.enable && peer.hostname == "laptop" && peer.user == username
       && peer.strictHostKeyChecking == "yes" && !peer.updateHostKeys
@@ -91,6 +97,8 @@ in
         let rules = firewall.interfaces.${iface}; in
         !opens rules 445 && opens rules 8096 == (iface == "tailscale0")
       ) (builtins.attrNames firewall.interfaces);
+    no-ai-box-discovery = !lib.hasInfix "ai-box-discovery-firewall" firewall.extraCommands
+      && !lib.hasInfix "ai-box-discovery-firewall" firewall.extraStopCommands;
     media-hooks = !c.networking.nftables.enable
       && lib.hasInfix "laptop-media-firewall" firewall.extraCommands
       && lib.hasInfix "--dports 445,8096 -j DROP" firewall.extraCommands

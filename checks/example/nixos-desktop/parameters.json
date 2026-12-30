@@ -28,7 +28,8 @@
     "display": "desc:Example Display",
     "wallpaper": "lock.png",
     "avatar": "lock.png",
-    "wired": "eth0"
+    "wired": "eth0",
+    "aiBoxDiscoverySources": ["192.0.2.0/24"]
   },
   "ssh": {
     "oracle": "192.0.2.1",

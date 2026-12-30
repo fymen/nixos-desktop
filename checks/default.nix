@@ -1,4 +1,4 @@
-{ pkgs, nixosConfigurations, username, cache }:
+{ pkgs, nixosConfigurations, username, cache, site }:
 
 let
   inherit (pkgs) lib;
@@ -8,7 +8,7 @@ let
       (file: file.hasExt "nix" || file.hasExt "sh" || file.hasExt "py") ../.;
   };
 in
-import ./hosts.nix { inherit pkgs nixosConfigurations username cache source; } // {
+import ./hosts.nix { inherit pkgs nixosConfigurations username cache source site; } // {
   syntax = pkgs.runCommand "source-syntax" {
     nativeBuildInputs = [ pkgs.python3 ];
   } ''

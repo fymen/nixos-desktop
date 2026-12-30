@@ -104,6 +104,27 @@ nix build --offline --no-update-lock-file --no-link -L .#checks.x86_64-linux.lap
 
 这些检查没有启动虚拟机或连接实机。双启动是否可用、服务是否运行、网络是否可达和桌面是否可操作，仍需单独验收。
 
+* desktop 的 AI Box 发现回包
+
+烧录工位发出 UDP 广播到 =255.255.255.255:39755= 后，盒端由源端口
+39755 单播至工位本次动态端口。仅在私有 =site.desktop.aiBoxDiscoverySources=
+配置获准的 IPv4 CIDR 列表（示例用文档地址）时启用；缺少或空列表保持现有防火墙。
+不应填入整个公网或无关网段，也不需要固定 DHCP 主机地址。出站仅记录指定
+=site.desktop.wired= 的本地 IPv4/UDP 源地址和端口，10 秒自动过期；
+入站附加限制为该接口、可信 CIDR、源端口 39755、实际本地单播及近期登记元组。
+不开放目的端口 39755 或信任整张网卡。防火墙重载清除旧登记。
+
+在可信 Linux 主机执行实际隔离报文测试（无需盒子、sudo 或系统切换）：
+
+#+begin_src sh
+# 使用锁定的 nixpkgs，而非更新系统；ipset 可从相同输入构建。
+nix shell --inputs-from . nixpkgs#ipset nixpkgs#iptables nixpkgs#iproute2 nixpkgs#util-linux nixpkgs#python3 -c \
+  unshare --user --map-root-user --net --fork python3 -B checks/ai-box-discovery.py
+#+end_src
+
+测试使用两个动态工位端口和两个隔离接口，核验广播/单播和拒绝条件。
+配置真实来源并运行 =just check-local= 后，仍须单独授权实机激活、冷启动和 SSH 验收。
+
 * desktop 上的 Symphony
 
 [[file:packages/symphony.nix][独立 Nix 包]]固定 Symphony 版本、工具路径与 [[file:WORKFLOW.md][工作流快照]]。用户服务 =nixos-desktop-clean-symphony.service= 只监听 [[http://127.0.0.1:4178/][本机控制台]]。启用前核对目标仓库和端口，使用全新状态目录、本仓库专用 GitHub 令牌和独立的 Codex 登录。部署需单独授权。详见[[file:docs/symphony.org][操作与验收]]和[[file:docs/agent-maintenance.org][建设方案]]。

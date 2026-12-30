@@ -93,7 +93,7 @@
       nixosConfigurations = nixpkgs.lib.optionalAttrs (!example) nixosConfigurations;
       packages.${system}.symphony = nixpkgs.legacyPackages.${system}.callPackage ./packages/symphony.nix { };
       checks.${system} = import ./checks {
-        inherit nixosConfigurations username;
+        inherit nixosConfigurations username site;
         inherit (site) cache;
         pkgs = nixpkgs.legacyPackages.${system};
       };

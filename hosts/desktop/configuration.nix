@@ -33,6 +33,7 @@ in
       ../../config/themes
       ./honk.nix
       ./yamabiko.nix
+      ./ai-box-discovery.nix
       ../../system/system.nix
       ../../system/system-packages.nix
       ../../system/desktop-packages.nix
