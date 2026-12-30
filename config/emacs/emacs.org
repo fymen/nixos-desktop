@@ -1611,6 +1611,29 @@ XeLaTeX 禁用外部命令，代码块保留原文并在长行处换行。
           (setq elfeed-show-entry-switch #'my/show-elfeed))))
 #+end_src
 * AGI
+** Autolith 与 SLY
+首次启动前用 =autolith status= 检查旧 world。确认所有会话均可结束后，
+用 =autolith stop= 关闭旧 world，再在项目文件中按 =C-c x a i= 启动 IDE。
+Autolith 从 =init.lisp= 读取 =autolith-emacs= 声明并自动激活。
+用 =C-c x a r= 在 checkpoint 后重连，或用 =C-c x a a= 只开对话。
+
+SLY REPL 和 Agent 共用一个 SBCL 镜像。用 =M-x sly= 单独启动 SBCL
+做隔离实验。Slynk 监听本机回环地址，多用户机器请先配置权限为 0600 的
+=~/.sly-secret= 。
+
+#+begin_src emacs-lisp :tangle yes
+(use-package sly
+  :commands (sly sly-connect)
+  :init (setq inferior-lisp-program "sbcl"))
+
+(use-package autolith
+  :ensure nil
+  :load-path "~/.emacs.d/lisp"
+  :bind (("C-c x a i" . autolith-ide)
+         ("C-c x a r" . autolith-ide-reconnect)
+         ("C-c x a a" . autolith-agent-shell)))
+#+end_src
+
 ** LispM
 在当前 Emacs 中用 =M-x lispm= 开始对话，=M-x lispm-resume= 恢复会话。
 模型凭据使用环境变量或 =auth-source= ，不依赖独立桌面和凭据服务。

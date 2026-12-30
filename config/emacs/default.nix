@@ -1,6 +1,7 @@
 
 {
   config,
+  inputs,
   pkgs,
   site,
   lib,
@@ -8,6 +9,7 @@
 }:
 with lib; let
   cfg = config.modules.editors.emacs;
+  autolith = inputs.autolith.packages.${pkgs.stdenv.hostPlatform.system}.default;
   piAgent = pkgs.callPackage ../../packages/pi-coding-agent.nix {};
   metaAgentShell = (pkgs.emacsPackagesFor pkgs.emacs-pgtk).callPackage ../../packages/meta-agent-shell.nix {};
 
@@ -47,6 +49,11 @@ in {
 
     home.file.".emacs.d/emacs.org".source = ./emacs.org;
     home.file.".emacs.d/elfeed.org".source = ./elfeed.org;
+    home.file.".emacs.d/lisp/autolith.el".source = "${autolith.autolithSystem}/lodes/emacs/autolith.el";
+    xdg.configFile."autolith/init.lisp".text = ''
+      (declare-lode :system "autolith-emacs"
+                    :source '(:file "${autolith.autolithSystem}/lodes/emacs/"))
+    '';
 
     # The upstream client launchers start a daemon when no server is running.
     xdg.dataFile = genAttrs [
@@ -73,6 +80,8 @@ in {
 
     home.packages = with pkgs; [
       config.programs.emacs.package
+      autolith
+      sbcl
 
       # Language servers used by the configured C/C++ and TypeScript hooks.
       clang-tools
