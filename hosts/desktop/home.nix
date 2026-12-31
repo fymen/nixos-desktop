@@ -286,11 +286,22 @@ in
     inkscape
   ];
 
-  xdg.configFile = lib.mkIf strataAutostart {
-    "systemd/user/strata-qwen4.service".source = strataUnit;
-    # The desktop user's lingering manager reaches default.target at boot.
-    "systemd/user/default.target.wants/strata-qwen4.service".source = strataUnit;
-  };
+  xdg.configFile = lib.mkMerge [
+    {
+      # Hyprland HDR screencopy clips color-managed Chromium/Electron SDR surfaces.
+      # Keep HDR for the desktop; disable Wayland color negotiation for Codex only.
+      # On Electron 43 the same #808080 test surface captured as #c3c3c3
+      # without this flag and #808080 with it (Hyprland 0.57.2).
+      "codex-desktop/electron-flags.conf".text = ''
+        --disable-features=WaylandWpColorManagerV1
+      '';
+    }
+    (lib.mkIf strataAutostart {
+      "systemd/user/strata-qwen4.service".source = strataUnit;
+      # The desktop user's lingering manager reaches default.target at boot.
+      "systemd/user/default.target.wants/strata-qwen4.service".source = strataUnit;
+    })
+  ];
 
   # Retire the temporary user links once Home Manager owns the launcher.
   home.activation.strataManagedLinks = lib.hm.dag.entryAfter [ "linkGeneration" ] ''

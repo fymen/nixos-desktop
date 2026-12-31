@@ -57,6 +57,8 @@ in
     logout-icons = home.programs.wlogout.enable &&
       home.home.file.".config/wlogout/icons".source == "${home.programs.wlogout.package}/share/wlogout/icons";
     graphics = c.drivers.nvidia.enable && c.hardware.nvidia.powerManagement.enable;
+    codex-screenshot = lib.hasInfix "--disable-features=WaylandWpColorManagerV1"
+      home.xdg.configFile."codex-desktop/electron-flags.conf".text;
     exit-node = elem "--advertise-exit-node" c.services.tailscale.extraSetFlags
       && elem "--accept-dns=false" c.services.tailscale.extraSetFlags
       && !home.modules.desktop.hyprland.suspendOnIdle && starts "honk-core";
