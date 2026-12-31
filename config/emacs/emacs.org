@@ -1664,6 +1664,11 @@ SLY REPL 和 Agent 共用一个 SBCL 镜像。用 =M-x sly= 单独启动 SBCL
         lispm-mcp-server-autostart nil
         lispm-mcp-autostart nil)
   :config
+  ;; On PGTK the second child frame can cover the popup it should shadow.
+  (defun my/lispm-popup-no-pgtk-shadow (show frame x y &optional shadow)
+    (funcall show frame x y (unless (eq (window-system frame) 'pgtk) shadow)))
+  (advice-add 'lispm-ui-popup-show :around #'my/lispm-popup-no-pgtk-shadow)
+
   ;; The default secret store downloads a separate executable on first use.
   (remove-hook 'lispm-secret-available-functions #'lispm-auth--secret-available)
   (remove-hook 'lispm-secret-get-functions #'lispm-auth--secret-get)
