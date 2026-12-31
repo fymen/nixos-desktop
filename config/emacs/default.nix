@@ -53,6 +53,11 @@ in {
     xdg.configFile."autolith/init.lisp".text = ''
       (declare-lode :system "autolith-emacs"
                     :source '(:file "${autolith.autolithSystem}/lodes/emacs/"))
+
+      ;; Load the local checkout at runtime; neither source nor data enter the Nix store.
+      (let ((init (merge-pathnames "codes/oscaros/init.lisp" (user-homedir-pathname))))
+        (when (probe-file init)
+          (load init)))
     '';
 
     # The upstream client launchers start a daemon when no server is running.
