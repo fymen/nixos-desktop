@@ -1616,6 +1616,8 @@ XeLaTeX 禁用外部命令，代码块保留原文并在长行处换行。
 用 =autolith stop= 关闭旧 world，再在项目文件中按 =C-c x a i= 启动 IDE。
 Autolith 从 =init.lisp= 读取 =autolith-emacs= 声明并自动激活。
 用 =C-c x a r= 在 checkpoint 后重连，或用 =C-c x a a= 只开对话。
+新启动的 Emacs Autolith 会话使用 OpenAI API（=gpt-6.2-sol=）。
+每台机器首次使用时，在本机终端运行 =autolith auth openai-api= 保存凭据。
 
 SLY REPL 和 Agent 共用一个 SBCL 镜像。用 =M-x sly= 单独启动 SBCL
 做隔离实验。Slynk 监听本机回环地址，多用户机器请先配置权限为 0600 的
@@ -1629,6 +1631,9 @@ SLY REPL 和 Agent 共用一个 SBCL 镜像。用 =M-x sly= 单独启动 SBCL
 (use-package autolith
   :ensure nil
   :load-path "~/.emacs.d/lisp"
+  :init
+  (setq autolith-command
+        '("autolith" "acp" "--model" "gpt-6.2-sol" "--provider" "openai-api"))
   :bind (("C-c x a i" . autolith-ide)
          ("C-c x a r" . autolith-ide-reconnect)
          ("C-c x a a" . autolith-agent-shell)))
