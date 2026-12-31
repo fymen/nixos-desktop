@@ -1643,7 +1643,9 @@ SLY REPL 和 Agent 共用一个 SBCL 镜像。用 =M-x sly= 单独启动 SBCL
 
 ** LispM
 在当前 Emacs 中用 =M-x lispm= 开始对话，=M-x lispm-resume= 恢复会话。
-模型凭据使用环境变量或 =auth-source= ，不依赖独立桌面和凭据服务。
+原生会话默认用 =gpt-6.3-astra= 和轻量推理强度（=low=），通过 OpenAI Responses API
+调用工具。密钥取自 =OPENAI_API_KEY= 或 =auth-source= 中的 =api.openai.com= 条目。
+在会话中输入 =/model= 可查看当前模型和后端。
 
 用 =C-c x l x= 选择项目并通过 =codex-acp= 启动 LispM 会话，
 =C-c x l s= 选择当前 Emacs 中记录的会话，=C-c x l r= 发送选区。
@@ -1659,11 +1661,20 @@ SLY REPL 和 Agent 共用一个 SBCL 镜像。用 =M-x sly= 单独启动 SBCL
   :demand t
   :init
   (setq lispm-control-plane-mode 'auto
+        lispm-setup-on-start nil
         lispm-kernel-desktop-remote-hosts nil
         lispm-system-agent-autostart nil
         lispm-mcp-server-autostart nil
         lispm-mcp-autostart nil)
   :config
+  ;; Astra needs Responses for tool calls. Keep the Chat Completions preset intact.
+  (setf (alist-get 'openai-responses lispm-backends)
+        '(:api openai-responses :url "https://api.openai.com/v1"
+          :model "gpt-6.3-astra" :key openai
+          :features (streaming reasoning-effort)))
+  (lispm-set-model 'openai-responses nil)
+  (lispm-set-effort "low")
+
   ;; On PGTK the second child frame can cover the popup it should shadow.
   (defun my/lispm-popup-no-pgtk-shadow (show frame x y &optional shadow)
     (funcall show frame x y (unless (eq (window-system frame) 'pgtk) shadow)))
@@ -1676,7 +1687,7 @@ SLY REPL 和 Agent 共用一个 SBCL 镜像。用 =M-x sly= 单独启动 SBCL
   (remove-hook 'lispm-secret-set-functions #'lispm-auth--secret-set)
   (remove-hook 'lispm-secret-delete-functions #'lispm-auth--secret-delete)
 
-  (require 'lispm-agents-acp)
+  (require 'lispm-acp-agents)
   (keymap-set lispm-agents-map "x" #'lispm-agents-codex-acp-new)
   (keymap-global-set "C-c x l" lispm-agents-map)
 

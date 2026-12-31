@@ -14,13 +14,20 @@ let
     inherit hash;
   };
 
-  # Keep these versions in sync with LispMachineLab/lispm's components.eld (0.32.1).
+  # Keep these versions in sync with LispMachineLab/lispm's components.eld (0.34.0).
   pname = "lispm-agent";
-  version = "0.32.0";
-  src = fetchComponent pname version "sha256-NC5r5+gL7ojbkLdwSvg+0tE3oV13ghM6psDuJw8B+cE=";
-  uiSrc = fetchComponent "lispm-ui" "0.16.0" "sha256-94vLS+QIAmRt0pUFfsXNZiz4Zg2FSlksFvb3etYhZr0=";
-  kernelVersion = "0.11.2";
-  kernelSrc = fetchComponent "lispm-kernel" kernelVersion "sha256-YbvBxfyq5oI2Dn3CZzkf+A/2Czjy6IdWEoBGcGflaSA=";
+  version = "0.35.0";
+  src = fetchComponent pname version "sha256-3Ms/EWJZvEv0Es8JYkncbdd6i03jW3fUmXUZuzls61Q=";
+  uiSrc = fetchComponent "lispm-ui" "0.18.0" "sha256-N6QpowJfqKXaQUAmgOI+ByWOvq23ElxCVI0QBAVcWOY=";
+  authSrc = fetchComponent "lispm-auth" "0.2.14" "sha256-rS464UJzKUquHagzqhqQnMqTKTuax8L4K4qG7Ayjh5E=";
+  kernelVersion = "0.14.0";
+  kernelSrc = fetchComponent "lispm-kernel" kernelVersion "sha256-umJQ4XllGAxb2iRTARelfTIrhjhPFVCx3IGaPzMGSzI=";
+  # ACP moved out of lispm-agent and is released independently of components.eld.
+  acpSrc = fetchzip {
+    url = "https://codeload.github.com/LispMachineLab/lispm-acp/tar.gz/efce588a993b21a29b9b330bf0dbc270c499f53d";
+    extension = "tar.gz";
+    hash = "sha256-VUUAEErga560SItoq3r6v7mwUz+XzpyMr6vwdq8TZD0=";
+  };
   kernel = stdenvNoCC.mkDerivation {
     pname = "lispm-kernel";
     version = kernelVersion;
@@ -36,7 +43,6 @@ let
       install -Dm755 build/lispm-kernel "$out/bin/lispm-kernel"
     '';
   };
-  authDir = "${kernelSrc}/runtime/auth";
 in
 trivialBuild {
   inherit pname version src;
@@ -44,7 +50,7 @@ trivialBuild {
 
   preBuild = ''
     cd lisp
-    cp ${uiSrc}/*.el ${authDir}/lispm-auth.el ${kernelSrc}/lisp/*.el .
+    cp ${uiSrc}/lispm-ui.el ${uiSrc}/src/*/*.el ${authSrc}/*.el ${kernelSrc}/lisp/*.el ${acpSrc}/*.el .
     substituteInPlace lispm-kernel-desktop.el \
       --replace-fail 'defcustom lispm-kernel-desktop-program nil' \
                      'defcustom lispm-kernel-desktop-program "${kernel}/bin/lispm-kernel"'
@@ -57,7 +63,7 @@ trivialBuild {
     install -Dm644 -t "$dir/lisp" *.el *.elc
     cp ${kernelSrc}/lisp/*.eld "$dir/lisp/"
     cp -r ../i18n ../skills "$dir/"
-    cp -r ${uiSrc}/{icons,i18n} ${authDir}/images "$dir/lisp/"
+    cp -r ${uiSrc}/{icons,i18n} ${authSrc}/images "$dir/lisp/"
     runHook postInstall
   '';
 
